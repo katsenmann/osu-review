@@ -180,7 +180,8 @@ def write_osr(rep, frames):
     parts.append(struct.pack("<6H", rep["n300"], rep["n100"], rep["n50"], 0, 0, rep["nmiss"]))
     parts.append(struct.pack("<iHBi", rep.get("score", 0), rep.get("max_combo", 0), 0, rep.get("mods", 0)))
     parts.append(_w_string(""))
-    ticks = int((datetime.datetime.utcnow() - datetime.datetime(1, 1, 1)).total_seconds() * 10_000_000)
+    when = rep.get("when") or datetime.datetime.utcnow()        # naive UTC datetime
+    ticks = int((when - datetime.datetime(1, 1, 1)).total_seconds() * 10_000_000)
     parts.append(struct.pack("<q", ticks))
     prev = 0
     txt = []

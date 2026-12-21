@@ -412,11 +412,15 @@ def _simulate(rep, bm, cs, od, ar, end_time=None, force=None):
             continue
         if o["k"] == "s":
             ro["kind"] = "slider"
-            if ro["res"] != "300" and not ro.get("reason"):
+            if (ro["res"] != "300" or ro.get("sb")) and not ro.get("reason"):
                 ro["reason"] = "shead" if ro.get("head_miss") else "sbreak" if ro.get("tick_miss") else "send"
             if ro.get("head_miss") and s["near"] and "px" not in ro:
                 ro["off_px"] = round(s["near"][1] - r, 1)
                 ro["dir"] = _direction(s["near"][2], s["near"][3])
+            continue
+        if ro["res"] == "miss" and o["k"] == "sp" and not ro.get("reason"):
+            ro["kind"] = "spinner"
+            ro["reason"] = "spinner"              # not spun enough
             continue
         if ro["res"] != "miss" or o["k"] != "c" or ro.get("reason"):
             continue
@@ -481,7 +485,8 @@ def _simulate(rep, bm, cs, od, ar, end_time=None, force=None):
         if ro.get("sb") and ro["res"] != "miss":
             counts["sb"] += 1
         if ro["res"] == "miss" or ro.get("sb"):
-            reasons[ro["reason"]] = reasons.get(ro["reason"], 0) + 1
+            why = ro["reason"] or "other"
+            reasons[why] = reasons.get(why, 0) + 1
     hdr = (rep.get("n300"), rep.get("n100"), rep.get("n50"), rep.get("nmiss"))
     sim = (counts["300"], counts["100"], counts["50"], counts["miss"])
     exact = end_time is None and sim == hdr and (lazer or maxc == rep.get("max_combo"))

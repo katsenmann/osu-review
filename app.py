@@ -7,6 +7,7 @@ the replay over to Rewind so you can watch it there.
 Only uses the Python standard library.
 """
 import hashlib
+import gzip
 import json
 import mimetypes
 import os
@@ -37,6 +38,8 @@ from core.vendor import RosuVendor
 from core.otd_live import OTDLive
 from core.shell import Shell
 from core.osuapi import OsuApi
+from core.profile import ProfileTracker
+from core import keycheck as KEYCHECK
 from core.tosu import TosuBridge
 from core.lazercalc import LazerCalc, build_job
 from core.tosu_manager import TosuManager
@@ -45,6 +48,9 @@ from core import secret as SECRET
 from core.lazermedia import LazerMedia, sniff_type
 from core.updater import Updater
 from core.tray import Tray
+from core import history as HIST
+from core.mapfetch import MapFetcher
+from core import scoresdb as SDB
 
 APP_NAME = "osu!review"
 PORT = 47290
@@ -70,6 +76,11 @@ DEFAULTS = {
     "rewind_folder": "",       # default: <stable>/Replays
     "rewind_exe": "",
     "keep_plays": 300,
+    "profile_goal": 0,         # rank you're aiming for (0 = next milestone)
+    "key_check": True,
+    "kb_actuation": 1.5,       # mm - your actuation point (shown in the key travel view)
+    "kb_travel_set": 0.0,      # mm - full key travel set by hand; 0 = automatic (Wooting Lekker: 4.0)
+    "kb_act": {},              # per key actuation in mm set by hand ({"K1": 1.2}); missing = measured automatically         # watch K1/K2 for key chatter while you play
     "skin": "",              # "" = osu!review default
     "skins_path": "",        # default: <stable>/Skins
     "tosu_url": "http://127.0.0.1:24050",   # tosu (pp from osu!lazer's calculator) - used when it runs
@@ -94,6 +105,8 @@ DEFAULTS = {
     "video_dir": "",         # default: <user>/Videos/osu!review
     "render": {},            # last used render options
     "ui_theme": {},          # client design (colours, glass, font, density, sidebar)
+    "ui_themelib": [],       # saved designs (Customize design -> My themes)
+    "ui_home": {},           # home dashboard layout (order, hidden, size)
     "hud": {},               # HUD layout / style
 }
 
@@ -513,6 +526,9 @@ def lazer_pp(pid):
             p["pp_lazer"] = keep
             save_play(p)
         log(f"lazer pp {pid}: {keep['pp']:.2f}pp ({keep.get('ms')} ms, calculator {ver})")
+        if getattr(S, "hist", None) and S.hist.has(pid, full=False):
+            S.hist.set_pp(pid, keep.get("pp"), keep.get("stars"), ver)
+            S.hist.save()
         return dict(keep, status="ok")
     except Exception as e:
         log("lazer pp failed:", pid, e)
@@ -570,7 +586,7 @@ def process_replay(path, source, data=None, added=None, quiet=False, folder=None
             return None
     with S.lock:
         # deleted plays stay "seen" so the watcher never brings them back; an explicit import may re-add them
-        if key in S.seen_keys and (source != "import" or os.path.exists(os.path.join(PLAYS, key + ".json"))):
+        if key in S.seen_keys and (source not in ("import", "history") or os.path.exists(os.path.join(PLAYS, key + ".json"))):
             return None
         S.seen_keys.add(key)
     with open(os.path.join(REPLAYS, key + ".osr"), "wb") as f:
@@ -589,6 +605,9 @@ def process_replay(path, source, data=None, added=None, quiet=False, folder=None
         "in_render": folder == "render",
         "in_analysis": folder != "render",
     }
+    old_play = source == "history"          # opened from the Progress page: an old play, not something played now
+    if old_play:
+        result["history"] = True
     bm_path = S.index.find(rep["beatmap_md5"])
     if not bm_path and not S.index.busy:
         S.index.scan(S.cfg["songs_path"] if S.cfg["watch_stable"] else "",
@@ -638,8 +657,8 @@ def process_replay(path, source, data=None, added=None, quiet=False, folder=None
                 result["analysis"] = analyze(rep, bm, cs, od, ar, end_time=end_t)
                 try:
                     # the tablet area only says something about scores played on this PC
-                    if rerun:
-                        result["tablet"] = None          # re-analysis: the old snapshot is kept by reanalyze()
+                    if rerun or old_play:
+                        result["tablet"] = None          # re-analysis keeps its old snapshot; today's area says nothing about an old play
                     elif is_own(rep, source):
                         result["tablet"] = tablet_snapshot(rep, bm, end_t)
                     else:
@@ -655,6 +674,14 @@ def process_replay(path, source, data=None, added=None, quiet=False, folder=None
             diag("analysis_error", {"error": repr(e), "trace": traceback.format_exc(), "play": key})
 
     save_play(result)
+    history_note(key, rep, source, result, path)
+    if old_play:
+        history_opened(key)
+        return key
+    if not rerun:
+        S.last_new = time.time()
+        if getattr(S, "keys", None) is not None and S.keys.tr_w:
+            threading.Thread(target=attach_keytrace, args=(key,), daemon=True).start()
     log(("re-analysed" if rerun else "new score") + f" [{source}] {rep['player']} – {result['beatmap']['title'] if result['beatmap'] else rep['beatmap_md5']}")
     prune()
     if getattr(S, "tosu", None) and (S.tosu.connected or S.tosu.records):
@@ -668,6 +695,159 @@ def process_replay(path, source, data=None, added=None, quiet=False, folder=None
     rewind_handoff(path, key, source)
     show_ui(key)
     return key
+
+
+# ---------------------------------------------------------------- history (progress over the years)
+# Every play also becomes a small row in DATA/history.json that is never pruned. Old replay folders can
+# be imported in bulk (Progress page). See core/history.py.
+
+def _history_row_from_play(p, key=None):
+    r = p["replay"]
+    bm = p.get("beatmap") or None
+    row = HIST.make_row(key or p["id"], r, p.get("source") or "import", bm, p.get("analysis"),
+                        passed=r.get("passed"), played=HIST._played_at(r, p.get("added")))
+    pl = p.get("pp_lazer") or {}
+    if pl.get("pp") is not None:
+        row.update({"pp": round(pl["pp"], 2), "stars": round(pl["stars"], 2) if pl.get("stars") is not None else None,
+                    "pp_v": pl.get("version")})
+    return row
+
+
+def history_note(key, rep, source, result, path=None):
+    """A new (or re-analysed) play of yours -> its history row. Never lets the analysis fail."""
+    try:
+        h = getattr(S, "hist", None)
+        if not h or rep.get("mode") != 0 or result.get("foreign") or not is_own(rep, source):
+            return
+        row = _history_row_from_play(result, key)
+        if source == "history":
+            row["src"] = "history"
+        if path:
+            row["path"] = os.path.abspath(path)
+        h.add(row)
+    except Exception:
+        log("history:", traceback.format_exc())
+
+
+def history_backfill():
+    """Plays that were analysed before the history existed get their rows (once, then it's a no-op)."""
+    time.sleep(12)
+    h = getattr(S, "hist", None)
+    if not h:
+        return
+    n = 0
+    for fn in [f for f in os.listdir(PLAYS) if f.endswith(".json")]:
+        if h.has(fn[:-5]):
+            continue
+        try:
+            p = load_play(fn[:-5])
+            r = p.get("replay") or {}
+            if r.get("mode") != 0 or p.get("foreign") or not is_own(r, p.get("source")):
+                continue
+            h.add(_history_row_from_play(p), save=False)
+            n += 1
+        except Exception as e:
+            log("history backfill:", fn, e)
+        time.sleep(0.02)
+    if n:
+        h.save()
+        log(f"history: {n} existing plays added")
+
+
+def history_analyse(key, rep, c):
+    """One replay of the bulk import -> (row, extra for the pp pass). Same analysis as a live play."""
+    while S.index.busy:                       # the beatmap index is still being built - wait for it
+        time.sleep(1)
+    played = c.get("t")
+    if rep["mode"] != 0:
+        return None, None
+    bm_path = S.index.find(rep["beatmap_md5"])
+    if not bm_path:
+        kept = os.path.join(MAPS, os.path.basename(rep["beatmap_md5"]) + ".osu")
+        bm_path = kept if os.path.isfile(kept) else None
+    if not bm_path:
+        return HIST.make_row(key, rep, "history", played=played), None
+    text = open(bm_path, encoding="utf-8-sig", errors="replace").read()
+    bm = parse_osu(text)
+    cs, od, ar = apply_mods(bm, rep["mods"])
+    apply_stacking(bm, cs, ar)
+    md = bm["metadata"]
+    total = len(bm["objects"])
+    judged = rep["n300"] + rep["n100"] + rep["n50"] + rep["nmiss"]
+    passed = judged >= total
+    end_t = None if passed else max((f[0] for f in rep["frames"]), default=0)
+    a = analyze(rep, bm, cs, od, ar, end_time=end_t)
+    info = {"title": md.get("Title", "?"), "artist": md.get("Artist", "?"), "version": md.get("Version", "?"),
+            "cs": round(cs, 2), "od": round(od, 2), "ar": round(ar, 2), "total": total,
+            "length": max((o.get("end", o["t"]) for o in bm["objects"]), default=0)}
+    row = HIST.make_row(key, rep, "history", info, a, passed=passed, played=played)
+    return row, {"rep": rep, "analysis": a, "osu": text}
+
+
+def _have_map(md5):
+    return bool(S.index.find(md5)) or os.path.isfile(os.path.join(MAPS, os.path.basename(md5) + ".osu"))
+
+
+def history_missing():
+    return HIST.missing_maps(S.hist.public()["rows"], _have_map)
+
+
+
+def maps_downloaded():
+    """Missing maps were downloaded: find them, then analyse the replays that were waiting for them."""
+    S.index.scan(S.cfg["songs_path"] if S.cfg["watch_stable"] else "", S.cfg["lazer_path"] if S.cfg["watch_lazer"] else "", notify=False)
+    rows = [r for r in S.hist.public()["rows"] if not r.get("full") and r.get("md5") and _have_map(r["md5"])]
+    for _ in range(600):                       # an import may still be running - wait for it
+        if not S.hist_imp.busy():
+            break
+        time.sleep(1)
+    if rows and S.hist_imp.start_rows(rows):
+        log(f"maps: re-analysing {len(rows)} replays with their downloaded maps")
+
+
+
+def _have_stable_map(md5):
+    """the exact map version is in osu!stable's Songs folder (that's what its local scores need)"""
+    p = S.index.find(md5)
+    songs = os.path.normcase(os.path.abspath(S.cfg.get("songs_path") or ""))
+    return bool(p and songs and os.path.normcase(os.path.abspath(p)).startswith(songs))
+
+
+def scores_check():
+    stable = S.cfg.get("stable_path") or ""
+    if not stable or not os.path.isdir(stable):
+        return {"ok": False, "error": "no stable"}
+    for _ in range(300):
+        if not S.index.busy:
+            break
+        time.sleep(1)
+    try:
+        rep = SDB.plan(stable, S.hist.players, _have_stable_map, log)
+    except Exception as e:
+        log("scores check:", traceback.format_exc())
+        return {"ok": False, "error": f"scores.db couldn't be read: {e}"}
+    S.scores_plan = rep.pop("_plan", None)
+    return rep
+
+
+def scores_restore():
+    stable = S.cfg.get("stable_path") or ""
+    pl = getattr(S, "scores_plan", None)
+    if not pl or not pl["add"]:
+        return {"ok": False, "error": "nothing"}
+    try:
+        res = SDB.apply(stable, pl, log)
+    except Exception as e:
+        log("scores restore:", traceback.format_exc())
+        return {"ok": False, "error": str(e)}
+    if res.get("ok"):
+        S.scores_plan = None
+    return res
+
+
+def history_pp(row, extra):
+    res = S.lazer.calculate(build_job({"replay": extra["rep"], "analysis": extra["analysis"]}, extra["osu"]))
+    return res.get("pp"), res.get("stars"), res.get("version")
 
 
 DIAG = os.path.join(HERE, "diagnostics")
@@ -732,7 +912,7 @@ def is_own(rep, source):
     if source in ("stable", "lazer"):
         return True          # written by the local client right after playing
     player = (rep.get("player") or "").strip().lower()
-    names = own_names()
+    names = own_names() | {n.lower() for n in (getattr(getattr(S, "hist", None), "players", None) or [])}
     if not player or not names:
         return source != "import"
     return player in names
@@ -791,6 +971,92 @@ def get_otd():
     return o
 
 
+KEYTRACE = os.path.join(DATA, "keytrace")
+
+
+def attach_keytrace(pid, wait=3.0):
+    """analog keyboards: put the key travel recorded while playing next to the new score"""
+    time.sleep(wait)
+    lk = getattr(S, "keys", None)
+    if not lk or not lk.tr_w:
+        return
+    try:
+        p = load_play(pid)
+    except Exception:
+        return
+    if p.get("foreign") or not p.get("frames"):
+        return
+    bm = p.get("beatmap") or {}
+    rate = (p.get("analysis") or {}).get("rate") or 1
+    t1 = time.time()
+    frames = p.get("frames") or []
+    span = (max((f[0] for f in frames), default=0) - min((f[0] for f in frames), default=0)) / 1000 / rate
+    t0 = t1 - max(span, (bm.get("length") or 0) / 1000 / rate) - 90
+    times, deps, ons = lk.trace(t0, t1)
+    os.makedirs(KEYTRACE, exist_ok=True)
+    tr = KEYCHECK.align_trace(times, deps, ons, frames, rate)
+    if not tr or tr.get("fail"):
+        if times:
+            log(f"key travel: recorded {len(times)} samples but they didn't line up with the replay ({pid}, "
+                f"{(tr or {}).get('match', 0):.0%} matched) - raw data kept for a later try")
+            try:
+                with gzip.open(os.path.join(KEYTRACE, pid + ".raw.json.gz"), "wt", encoding="utf-8") as f:
+                    json.dump({"times": [round(t, 4) for t in times], "K1": [round(v, 3) for v in deps["K1"]],
+                               "K2": [round(v, 3) for v in deps["K2"]], "on": ons}, f)
+            except OSError:
+                pass
+        return
+    # actuation per key, measured to the millisecond while playing (depth when Windows saw the press)
+    try:
+        with lk.lock:
+            taps = [t for t in lk.db.get("taps", []) if t0 <= t[0] <= t1 + 5]
+        act, rt = {}, {}
+        for k in ("K1", "K2"):
+            T = [t for t in taps if t[1] == k]
+            r = KEYCHECK.rapid_trigger(T)
+            if r.get("act_static") is not None:
+                act[k] = r["act_static"]
+            elif len(T) >= 10:
+                act[k] = round(sorted(t[2] for t in T)[len(T) // 2], 3)
+            if r.get("rt_press") is not None or r.get("rt_release") is not None:
+                rt[k] = {"press": r.get("rt_press"), "release": r.get("rt_release")}
+        if act:
+            tr["act"] = act
+        if rt:
+            tr["rt"] = rt
+    except Exception:
+        pass
+    with gzip.open(os.path.join(KEYTRACE, pid + ".json.gz"), "wt", encoding="utf-8") as f:
+        json.dump(tr, f, separators=(",", ":"))
+    log(f"key travel saved for {pid} ({len(tr['K1'])} samples, {tr['match']:.0%} of presses matched)")
+
+
+def load_keytrace(pid):
+    try:
+        with gzip.open(os.path.join(KEYTRACE, pid + ".json.gz"), "rt", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        pass
+    raw = os.path.join(KEYTRACE, pid + ".raw.json.gz")
+    if not os.path.isfile(raw):
+        return None
+    try:                                         # a recording that didn't line up before: try again (newer matching)
+        with gzip.open(raw, "rt", encoding="utf-8") as f:
+            r = json.load(f)
+        p = load_play(pid)
+        tr = KEYCHECK.align_trace(r["times"], {"K1": r["K1"], "K2": r["K2"]}, r["on"], p.get("frames") or [],
+                                  (p.get("analysis") or {}).get("rate") or 1)
+        if tr and not tr.get("fail"):
+            with gzip.open(os.path.join(KEYTRACE, pid + ".json.gz"), "wt", encoding="utf-8") as f:
+                json.dump(tr, f, separators=(",", ":"))
+            os.remove(raw)
+            log(f"key travel lined up on a second try ({pid}, {tr['match']:.0%} of presses matched)")
+            return tr
+    except Exception as e:
+        log(f"key travel retry {pid}: {type(e).__name__}: {e}")
+    return None
+
+
 def attach_tosu(pid, wait=8.0):
     """Takes the pp tosu showed for this score (results screen + live course), if tosu was running."""
     t_end = time.time() + wait
@@ -802,6 +1068,8 @@ def attach_tosu(pid, wait=8.0):
         if p.get("pp_tosu"):
             return p["pp_tosu"]
         rec = S.tosu.find(p["replay"])
+        if rec and not (rec.get("pp") or 0) > 0 and not (rec.get("fc") or 0) > 0:
+            rec = None      # tosu had no calculation for this score yet (0 pp, 0 FC) - not a real value
         if rec:
             with _save_lock:
                 p = load_play(pid)
@@ -939,9 +1207,14 @@ def clean_render_songs(days=30):
         pass
 
 
-def _link_or_copy(src, dst):
+def _link_or_copy(src, dst, replace=False):
     if os.path.isfile(dst):
-        return
+        try:
+            if not replace or os.path.samefile(src, dst):
+                return
+            os.remove(dst)
+        except OSError:
+            return
     try:
         os.link(src, dst)                       # same drive: no extra space used
     except OSError:
@@ -956,31 +1229,48 @@ def lazer_render_songs(p):
     md5 = (p.get("replay") or {}).get("beatmap_md5") or ""
     if not re.fullmatch(r"[0-9a-f]{32}", md5):
         return None, None
-    if any(v == md5 for v in S.index.stable.values()):
-        return None, None                       # osu!stable has this map -> danser finds it there
-    src = map_file(p)
+    # the exact version that was played (our kept copy) - the map may have been edited since
+    kept = os.path.join(MAPS, md5 + ".osu")
+    orig = map_file(p)
+    src = kept if os.path.isfile(kept) else orig
     if not src:
         return None, None
-    d = os.path.join(RENDER_SONGS, "osr-" + md5)
+    d = os.path.join(RENDER_SONGS, "map-" + md5)   # new name: danser imports it fresh (older osr-* folders could hold an edited .osu)
     os.makedirs(d, exist_ok=True)
     os.utime(d)
     meta = read_header(src)
     name = safe_name(f'{meta.get("Artist", "map")} - {meta.get("Title", md5)} ({meta.get("Creator", "")}) [{meta.get("Version", "")}]')[:150]
-    _link_or_copy(src, os.path.join(d, name + ".osu"))
+    own = os.path.dirname(orig or src)          # stable map: song + background sit next to the .osu
     lz = S.lzm.lookup(md5) if getattr(S, "lzm", None) else None
+    # same song in osu!stable's Songs folder (other difficulty / older version of the map)?
+    twin = None
+    a0 = os.path.basename(str(meta.get("AudioFilename") or "").replace("\\", "/"))
+    try:
+        if a0 and os.path.isfile(os.path.join(own, a0)):
+            raise StopIteration                 # nothing to look for
+
+        twin = MEDIA.find(list(S.index.stable.keys()), meta, meta.get("AudioFilename"), meta.get("bg"))
+    except StopIteration:
+        pass
+    except Exception as e:
+        log(f"render: stable twin lookup failed ({e})")
     note = None
     # danser may already know this md5 from an older scan (another folder name) - it then looks
     # there, so the same files go to every folder danser's database has for this map too.
     targets = [(d, name + ".osu")] + _danser_db_places(md5)
     for folder, osu_name in targets:
         os.makedirs(folder, exist_ok=True)
-        _link_or_copy(src, os.path.join(folder, osu_name))
+        _link_or_copy(src, os.path.join(folder, osu_name), replace=True)
         for key, want in (("audio", meta.get("AudioFilename")), ("bg", meta.get("bg"))):
             want = os.path.basename(str(want or "").replace("\\", "/"))
             if not want or os.path.isfile(os.path.join(folder, want)):
                 continue
-            if lz and lz.get(key):
+            if os.path.isfile(os.path.join(own, want)):
+                _link_or_copy(os.path.join(own, want), os.path.join(folder, want))
+            elif lz and lz.get(key) and os.path.isfile(os.path.join(lz["dir"], lz[key])):
                 _link_or_copy(os.path.join(lz["dir"], lz[key]), os.path.join(folder, want))
+            elif twin and twin.get(key):
+                _link_or_copy(os.path.join(twin["dir"], twin[key]), os.path.join(folder, want))
             elif key == "audio":
                 note = "no_audio"               # map was never selected in lazer while tosu ran
     return RENDER_SONGS, note
@@ -1009,7 +1299,7 @@ def _danser_db_places(md5):
     return out
 
 
-def start_render(pid, opts, only_cfg=False):
+def start_render(pid, opts, only_cfg=False, prepare=True):
     p = load_play(pid)
     r, bm = p["replay"], p.get("beatmap") or {}
     preset = PRESETS.get(opts.get("preset"), None)
@@ -1023,8 +1313,8 @@ def start_render(pid, opts, only_cfg=False):
         "replay": os.path.join(REPLAYS, pid + ".osr"), "name": name, "out_dir": video_dir(),
         "songs": S.cfg["songs_path"], "skins": S.cfg["skins_path"], "nodbcheck": False,
         "skin": opts.get("skin", S.cfg.get("skin") or ""),
-        "music": float(opts.get("music", S.cfg.get("vol_music", 0.6))),
-        "hits": float(opts.get("hits", S.cfg.get("vol_hits", 0.7))),
+        "music": float(opts.get("music", 0.6)),     # video volume - not the replay viewer's volume
+        "hits": float(opts.get("hits", 0.7)),
         "encoder": opts.get("encoder") or ("nvenc_h264" if gpu_vendor() == "nvidia" else "x264"),
         "offset": int(opts.get("offset") or 0),
         "hud": bool(opts.get("hud", True)),
@@ -1034,7 +1324,7 @@ def start_render(pid, opts, only_cfg=False):
         "dz": opts.get("dz") if isinstance(opts.get("dz"), dict) else {},
         "danser_over": opts.get("danser_over") if isinstance(opts.get("danser_over"), dict) else {},
     })
-    lz_songs, lz_note = lazer_render_songs(p)
+    lz_songs, lz_note = lazer_render_songs(p) if prepare else (None, None)
     if lz_songs:
         # osu!lazer-only map: danser reads it from our small folder. -nodbcheck keeps danser's
         # database of your stable Songs folder intact (otherwise it would rescan everything next time).
@@ -1043,12 +1333,16 @@ def start_render(pid, opts, only_cfg=False):
     cfg["start_ms"] = max(0, (objs[0]["t"] if objs else 0) - 1500)
     if only_cfg:
         return cfg
-    S.cfg["render"] = {k: opts.get(k) for k in ("preset", "w", "h", "fps", "mb", "encoder", "skin", "hud", "hud_offset", "dim", "map_hits", "map_colors")}
+    keep = dict(S.cfg.get("render") or {})
+    keep.update({k: opts.get(k) for k in ("preset", "w", "h", "fps", "mb", "encoder", "skin", "hud", "hud_offset", "dim", "map_hits", "map_colors",
+                                          "music", "hits", "dz", "danser_over") if k in opts})
+    S.cfg["render"] = keep
     S.save_cfg()
     job = {"id": pid + "-" + str(int(time.time())), "play": pid,
            "title": f'{bm.get("title", "?")} [{bm.get("version", "?")}]', "cfg": cfg}
     if cfg.get("lazer_note") == "no_audio":
         log("render: osu!lazer map without known song file - select it once in lazer while tosu runs, then render again")
+        job["note"] = "No song found for this osu!lazer map – the video is silent. Select the map once in osu!lazer while osu!review runs, then render again."
     S.renderer.submit(job)
     return job["id"]
 
@@ -1157,16 +1451,77 @@ def set_folder(pid, render=None, analysis=None):
     return True
 
 
+HIST_OPEN_FILE = os.path.join(DATA, "history_open.json")
+HIST_OPEN_KEEP = 30
+_hist_open_lock = threading.Lock()
+
+
+def _hist_open_ids():
+    try:
+        v = json.load(open(HIST_OPEN_FILE, encoding="utf-8"))
+        return [str(x) for x in v] if isinstance(v, list) else []
+    except Exception:
+        return []
+
+
+def history_opened(key):
+    """An old play opened from the Progress page: kept apart from your recent plays (the last 30 stay)."""
+    with _hist_open_lock:
+        ids = [i for i in _hist_open_ids() if i != key] + [key]
+        drop, ids = ids[:-HIST_OPEN_KEEP], ids[-HIST_OPEN_KEEP:]
+        for k in drop:
+            for g in (os.path.join(PLAYS, k + ".json"), os.path.join(REPLAYS, k + ".osr")):
+                try:
+                    os.remove(g)
+                except OSError:
+                    pass
+        tmp = HIST_OPEN_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(ids, f)
+        os.replace(tmp, HIST_OPEN_FILE)
+
+
+def history_open(key):
+    """Analyses one old replay from the history so it opens like any score. -> {ok, id} or {ok: False, error}"""
+    key = re.sub(r"[^0-9a-f]", "", key)[:16]
+    if os.path.isfile(os.path.join(PLAYS, key + ".json")):
+        return {"ok": True, "id": key}
+    row = S.hist.rows.get(key) or {}
+    if row.get("md5") and not _have_map(row["md5"]):
+        return {"ok": False, "error": "nomap"}
+    src = os.path.join(REPLAYS, key + ".osr")
+    if not os.path.isfile(src):
+        src = row.get("path") or ""
+    if not src or not os.path.isfile(src):
+        return {"ok": False, "error": "nofile"}
+    data = open(src, "rb").read()
+    with S.lock:
+        S.seen_keys.discard(key)
+    got = process_replay(None, "history", data=data, added=row.get("t"), quiet=True)
+    if got != key:
+        return {"ok": False, "error": "failed"}
+    try:
+        p = load_play(key)
+        if p.get("error"):
+            return {"ok": False, "error": (p["error"] or {}).get("code") or "failed"}
+    except Exception:
+        return {"ok": False, "error": "failed"}
+    return {"ok": True, "id": key}
+
+
 def prune():
     keep = int(S.cfg.get("keep_plays", 300))
-    files = sorted((os.path.getmtime(os.path.join(PLAYS, f)), f) for f in os.listdir(PLAYS) if f.endswith(".json"))
+    opened = set(_hist_open_ids())
+    files = sorted((os.path.getmtime(os.path.join(PLAYS, f)), f) for f in os.listdir(PLAYS)
+                   if f.endswith(".json") and f[:-5] not in opened)
     for _mt, f in files[:-keep] if len(files) > keep else []:
         try:
             if load_play(f[:-5]).get("in_render"):
                 continue  # the render folder is kept until the user removes it
         except Exception:
             pass
-        for g in (os.path.join(PLAYS, f), os.path.join(REPLAYS, f[:-5] + ".osr")):
+        for g in (os.path.join(PLAYS, f), os.path.join(REPLAYS, f[:-5] + ".osr"),
+                  os.path.join(KEYTRACE, f[:-5] + ".json.gz"), os.path.join(KEYTRACE, f[:-5] + ".raw.json.gz")):
             try:
                 os.remove(g)
             except OSError:
@@ -1320,7 +1675,18 @@ def watch_loop():
                     if os.path.abspath(p) in S.ignore_paths:
                         continue
                     S.pending.setdefault(p, [time.time(), source, 0])
-            if lazer_files and tick % 2 == 0:
+            # safety net: lazer showed a score screen but no replay came in -> walk the file store again
+            lv = (getattr(S, "tosu", None) and S.tosu.live) or {}
+            if lazer_files and lv.get("client") == "lazer" and lv.get("state") == 7:
+                if not getattr(S, "_res_seen", None):
+                    S._res_seen = (time.time(), getattr(S, 'last_new', 0) or 0)
+                elif S._res_seen[0] and time.time() - S._res_seen[0] > 15 and (getattr(S, 'last_new', 0) or 0) <= S._res_seen[1]:
+                    log("lazer: score screen without a new replay - checking the file store again")
+                    lazer_files.rescan()
+                    S._res_seen = (0, S._res_seen[1])
+            elif lv.get("state") != 7:
+                S._res_seen = None
+            if lazer_files:
                 reps, others = lazer_files.poll()
                 for p in reps:
                     S.pending.setdefault(p, [time.time(), "lazer", 0])
@@ -1354,6 +1720,288 @@ def _ppd(p):
     return v if isinstance(v, dict) else ({"pp": v} if isinstance(v, (int, float)) else {})
 
 
+def eff_binds():
+    """your osu! keys: live from tosu, else the last ones tosu sent, else osu! stable's config -> (binds, source)"""
+    t = getattr(S, "tosu", None)
+    lv = (t.live if t else None) or {}
+    b = getattr(S, "binds", None)
+    if b is None:
+        return lv.get("keybinds") or {}, "tosu" if lv.get("keybinds") else None
+    if (lv.get("keybinds") or {}).get("k1"):
+        b.note(lv["keybinds"], lv.get("client"))
+    return b.get(lv.get("keybinds"), lv.get("client"))
+
+
+def _bind_vks():
+    bd, _src = eff_binds()
+    return {k: KEYCHECK.vk_of(bd.get(k.lower())) for k in ("K1", "K2")}
+
+
+def _key_raw():
+    """(screen, osu! keybinds, map md5, map time) for the live key watcher"""
+    t = getattr(S, "tosu", None)
+    lv = (t.live if t else None) or {}
+    if getattr(S, "binds", None):
+        if (lv.get("keybinds") or {}).get("k1"):
+            S.binds.note(lv["keybinds"], lv.get("client"))
+        b, _src = S.binds.get(lv.get("keybinds"), lv.get("client"))
+    else:
+        b = lv.get("keybinds") or {}
+    return lv.get("state"), b, lv.get("md5"), None
+
+
+def _kb_playing():
+    t = getattr(S, "tosu", None)
+    if not t or ((t.live or {}).get("state")) != 2:
+        return False
+    try:
+        from core.keys import _foreground_exe
+        return _foreground_exe() == "osu!.exe"
+    except Exception:
+        return False
+
+
+def _kb_learned(b):
+    lv = (S.tosu.live if getattr(S, "tosu", None) else None) or {}
+    if (lv.get("keybinds") or {}).get("k1"):
+        return                                  # tosu knows them - nothing to learn
+    old = S.binds.get(lv.get("keybinds"), lv.get("client"))
+    S.binds.note(b, lv.get("client") or "osu", src="learned")
+    if old[0] != b or old[1] != "learned":
+        log(f"osu! keys learned while playing: {b['k1']} / {b['k2']}")
+
+
+def key_report(p):
+    """key chatter / extra taps of one play: from the replay, plus what the live watcher saw"""
+    rep = dict(p.get("replay") or {}, frames=p.get("frames") or [])
+    r = KEYCHECK.from_replay(rep, p.get("analysis"), (p.get("beatmap") or {}).get("objects"))
+    if r is None:
+        return None
+    lk = getattr(S, "keys", None)
+    if lk:
+        bm = p.get("beatmap") or {}
+        rate = (p.get("analysis") or {}).get("rate") or 1
+        t1 = (p.get("added") or 0) + 5
+        t0 = t1 - (bm.get("length") or 0) / 1000 / rate - 60
+        lv = lk.summary(md5=(p.get("replay") or {}).get("beatmap_md5"), t0=t0, t1=t1)
+        day = time.strftime("%Y-%m-%d", time.localtime(p.get("added") or 0))
+        # only when the watcher was actually running while this was played
+        if lv["events"] or (lv.get("analog") or {}).get("keys") or any(row["d"] == day and (row["K1"][0] or row["K2"][0]) for row in lv["trend"]):
+            r["live"] = lv
+    return r
+
+
+_KBC = {}
+_KBC_LOCK = threading.Lock()
+
+
+def keyboard_report(limit=60):
+    """Keyboard page: key behaviour over your latest plays + what the live watcher / analog SDK saw."""
+    with _KBC_LOCK:
+        files = []
+        for fn in os.listdir(PLAYS):
+            if fn.endswith(".json"):
+                try:
+                    files.append((os.path.getmtime(os.path.join(PLAYS, fn)), fn))
+                except OSError:
+                    pass
+        files.sort(reverse=True)
+        rows = []
+        for mt, fn in files:
+            c = _KBC.get(fn)
+            if not c or c[0] != mt:
+                row = None
+                try:
+                    p = load_play(fn[:-5])
+                    if not p.get("foreign") and not other_pc(p) and p.get("analysis"):
+                        r = KEYCHECK.from_replay(dict(p.get("replay") or {}, frames=p.get("frames") or []),
+                                                 p.get("analysis"), (p.get("beatmap") or {}).get("objects"))
+                        if r:
+                            bm = p.get("beatmap") or {}
+                            row = {"id": p["id"], "added": p.get("added"), "title": bm.get("title"), "version": bm.get("version"),
+                                   "mods": (p.get("replay") or {}).get("mods_str"), "verdict": r["verdict"],
+                                   "per": r["per"], "holds": r["holds"], "hist": r["hist"], "bucket": r["bucket"],
+                                   "chatter": r["chatter"], "extra": r["extra"], "both": r["both"], "hurt": r["hurt"],
+                                   "res_ms": r["res_ms"], "tap_max": r.get("tap_max"), "rate": (p.get("analysis") or {}).get("rate") or 1}
+                except Exception:
+                    row = None
+                c = (mt, row)
+                _KBC[fn] = c
+            if c[1]:
+                rows.append(c[1])
+            if len(rows) >= limit:
+                break
+    keys = {}
+    gap_hist = None
+    for k in ("K1", "K2"):
+        hh = [0] * 20
+        per = {"presses": 0, "chatter": 0, "extra": 0, "both": 0}
+        for r in rows:
+            for f in per:
+                per[f] += (r["per"].get(k) or {}).get(f, 0)
+            h = (r["holds"].get(k) or {}).get("hist") or []
+            for i, v in enumerate(h[:20]):
+                hh[i] += v
+        n = sum(hh)
+        med = None
+        if n:
+            acc = 0
+            for i, v in enumerate(hh):
+                acc += v
+                if acc >= n / 2:
+                    med = i * 10 + 5
+                    break
+        keys[k] = dict(per, hold_hist=hh, hold_med=med, hold_n=n)
+    for r in rows:
+        for k in ("K1", "K2"):
+            h = r["hist"].get(k) or []
+            if gap_hist is None:
+                gap_hist = [0] * len(h)
+            for i, v in enumerate(h[:len(gap_hist)]):
+                gap_hist[i] += v
+    lv = (S.tosu.live if getattr(S, "tosu", None) else None) or {}
+    if getattr(S, "analog", None) is not None:
+        S.analog.start()                     # cheap; looks for the SDK / keyboard again at most once a minute
+    live = S.keys.summary() if getattr(S, "keys", None) else {}
+    binds, bsrc = eff_binds()
+    an = getattr(S, "analog", None)
+    kbd = S.kbd.state(an.devices if an else ()) if getattr(S, "kbd", None) else None
+    stream = {}
+    for kind in ("burst", "sustained"):
+        best = max((r for r in rows if (r.get("tap_max") or {}).get(kind)), key=lambda r: r["tap_max"][kind]["bpm"], default=None)
+        if best:
+            stream[kind] = dict(best["tap_max"][kind], id=best["id"], title=best["title"], version=best["version"])
+    sus = sorted(r["tap_max"]["sustained"]["bpm"] for r in rows if (r.get("tap_max") or {}).get("sustained"))
+    if sus:
+        stream["typical"] = sus[int(len(sus) * .8)] if len(sus) >= 5 else sus[-1]      # what you reach in most plays
+    return {"binds_src": bsrc, "kbd": kbd, "stream": stream, "plays": [{k: v for k, v in r.items() if k not in ("hist", "holds")} for r in rows],
+            "keys": keys, "gap_hist": gap_hist or [], "bucket": rows[0]["bucket"] if rows else 5,
+            "binds": binds, "client": lv.get("client"), "tosu": bool(getattr(S, "tosu", None) and S.tosu.connected),
+            "live": live, "key_check": bool(S.cfg.get("key_check", True))}
+
+
+def own_plays():
+    """summaries of your own plays (the player you play as most)"""
+    ss = plays_summaries()
+    names = {}
+    for s in ss:
+        n = (s.get("player") or "").strip()
+        if n and n.lower() != "guest":
+            names[n] = names.get(n, 0) + 1
+    me = None
+    try:
+        me = ((S.prof.mini() or {}).get("name")) if getattr(S, "prof", None) else None
+    except Exception:
+        me = None
+    me = me or (max(names.items(), key=lambda kv: kv[1])[0] if names else None)
+    return [s for s in ss if not s.get("offline") and (s.get("player") or "").strip() == me] if me else []
+
+
+def suggest_report(q):
+    from core import suggest as SG
+    mods = (q.get("mods") or ["DT"])[0].upper()
+    mods = mods if mods in SG.GROUPS else "NM"
+    goal = (q.get("goal") or ["farm"])[0]
+    goal = goal if goal in ("farm", "improve", "chill") else "farm"
+    length = (q.get("len") or ["any"])[0]
+    src = (q.get("src") or ["lib"])[0]
+    S.lib.ensure()
+    plays = own_plays()
+    sk = SG.skill(plays, mods)
+    res = {"skill": sk, "maps": [], "pool": 0}
+    if sk:
+        res["window"] = [round(v, 2) for v in SG.window(sk, goal)]
+        res["auto_window"] = list(res["window"])
+        try:
+            lo_, hi_ = float((q.get("lo") or [""])[0]), float((q.get("hi") or [""])[0])
+            if 0 < lo_ < hi_ <= 15:
+                res["window"], res["custom"] = [round(lo_, 2), round(hi_, 2)], True
+        except ValueError:
+            pass
+        if src in ("lib", "both") and S.lib.maps:
+            res.update(SG.candidates(S.lib.maps, plays, mods, goal, length, limit=60 if src == "lib" else 35, win=res["window"] if res.get("custom") else None))
+        if src in ("new", "both"):
+            S.pps.ensure()
+            if S.pps.rows:
+                new = SG.new_candidates(S.pps.rows, S.lib.maps, sk, res["window"], mods, goal, length, limit=60 if src == "new" else 35)
+                res["maps"] = res.get("maps", []) + new
+                res["pool_new"] = len(new)
+    res.update({"src": src, "pps": S.pps.state, "pps_error": S.pps.error})
+    res.update({"mods": mods, "goal": goal, "len": length, "lib": S.lib.state, "lib_maps": len(S.lib.maps),
+                "top": SG.top_plays(plays), "stream_bpm": None})
+    try:
+        kb = keyboard_report() if _KBC else None
+        if kb and (kb.get("stream") or {}).get("sustained"):
+            res["stream_bpm"] = kb["stream"]["sustained"]["bpm"]
+    except Exception:
+        pass
+    return res
+
+
+def keys_now():
+    """analog depth of your two keys right now (for the live tester)"""
+    b, _src = eff_binds()
+    a = getattr(S, "analog", None)
+    out = {"binds": b, "ok": False, "depth": {}, "down": {},
+           "act": S.cfg.get("kb_actuation", 1.5), "travel": S.cfg.get("kb_travel_set") or 4.0}
+    if os.name == "nt":
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            for k in ("K1", "K2"):
+                vk = KEYCHECK.vk_of(b.get(k.lower()))
+                if vk:
+                    out["down"][k] = bool(u.GetAsyncKeyState(vk) & 0x8000)
+        except Exception:
+            pass
+    lk = getattr(S, "keys", None)
+    if lk is not None:
+        out["light"] = {k: v[1] for k, v in lk.flash_light.items() if time.time() - v[0] < 1.2}
+    kw = getattr(S, "kbd", None)
+    if kw is not None:
+        st = kw.state(a.devices if a else ())
+        cur = next((d for d in st["devices"] if d["id"] == st["current"]), None)
+        out["kbd"] = {"name": cur["name"], "he": cur["he"], "live": st["current_live"], "id": cur["id"]} if cur else None
+    if a is not None and a.lib:
+        from core.analog import hid_of
+        out["ok"] = True
+        for k in ("K1", "K2"):
+            v = a.read(hid_of(b.get(k.lower())))
+            out["depth"][k] = None if v is None else round(v, 3)
+    return out
+
+
+_SUMS = {}
+_SUMS_LOCK = threading.Lock()
+
+
+def plays_summaries():
+    """Summaries of all plays. A play file is only read again when it changed (they're ~1 MB each)."""
+    with _SUMS_LOCK:
+        seen, out = set(), []
+        for fn in os.listdir(PLAYS):
+            if not fn.endswith(".json"):
+                continue
+            seen.add(fn)
+            try:
+                mt = os.path.getmtime(os.path.join(PLAYS, fn))
+            except OSError:
+                continue
+            c = _SUMS.get(fn)
+            if not c or c[0] != mt:
+                try:
+                    c = (mt, summary(load_play(fn[:-5])))
+                except Exception:
+                    c = (mt, None)
+                _SUMS[fn] = c
+            if c[1]:
+                out.append(c[1])
+        for fn in list(_SUMS):
+            if fn not in seen:
+                del _SUMS[fn]
+        return out
+
+
 def summary(p):
     r = p["replay"]
     bm = p.get("beatmap") or {}
@@ -1372,7 +2020,21 @@ def summary(p):
         "reasons": a.get("reasons") or {}, "mean": (a.get("stats") or {}).get("mean"),
         "render": bool(p.get("in_render")), "in_analysis": p.get("in_analysis", True),
         "pat": {k: v for k, v in (p.get("pat_sum") or {}).items() if k != "k"} or None,
+        "played": _played_at(r) or p["added"],
     }
+
+
+def _played_at(r):
+    """when the play really happened (replay timestamp), as epoch seconds"""
+    ts = r.get("timestamp")
+    if not ts:
+        return None
+    try:
+        import datetime
+        v = datetime.datetime.fromisoformat(ts).timestamp()
+        return v if v > 1.2e9 else None
+    except Exception:
+        return None
 
 
 _save_lock = threading.RLock()
@@ -1535,13 +2197,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/overlay/state":
                 return self._send(200, overlay_state(), cors=True)
             if path == "/api/plays":
-                items = []
-                for fn in os.listdir(PLAYS):
-                    if fn.endswith(".json"):
-                        try:
-                            items.append(summary(load_play(fn[:-5])))
-                        except Exception:
-                            pass
+                opened = set(_hist_open_ids())
+                items = [x for x in plays_summaries() if x["id"] not in opened]
                 items.sort(key=lambda x: -x["added"])
                 return self._send(200, items)
             if path.startswith("/api/play/"):
@@ -1560,6 +2217,11 @@ class Handler(BaseHTTPRequestHandler):
                         p = dict(p, patterns=analyze_patterns(p))
                     except Exception as e:
                         log("patterns:", p.get("id"), e)
+                    try:
+                        p = dict(p, keycheck=key_report(p), keytrace=load_keytrace(p["id"]),
+                                 kb={"act": S.cfg.get("kb_actuation", 1.5), "travel": S.cfg.get("kb_travel_set") or 4.0})
+                    except Exception as e:
+                        log("keycheck:", p.get("id"), e)
                 return self._send(200, p)
             if path.startswith("/api/audio/"):
                 p = load_play(path.split("/")[3])
@@ -1700,6 +2362,76 @@ class Handler(BaseHTTPRequestHandler):
                 st.update({"presets": PRESETS, "encoders": list(ENCODERS), "gpu": gpu_vendor(), "video_dir": video_dir(),
                            "last": S.cfg.get("render") or {}})
                 return self._send(200, st)
+            if path == "/api/profile":
+                return self._send(200, S.prof.state() if getattr(S, "prof", None) else {"known": False})
+            if path == "/api/suggest":
+                return self._send(200, suggest_report(q))
+            if path.startswith("/api/suggest/bg/"):
+                md5 = re.sub(r"[^0-9a-f]", "", path.rsplit("/", 1)[-1].lower())
+                m = next((x for x in S.lib.maps if x["md5"] == md5), None)
+                songs = library.stable_songs_dir(S.cfg.get("stable_path") or "")
+                if not m or not songs:
+                    return self._send(404, {"error": "map not found"})
+                folder = os.path.join(songs, m["folder"])
+                try:
+                    txt = open(os.path.join(folder, m["file"]), encoding="utf-8", errors="replace").read()
+                    mm = re.search(r'^0,0,"?([^",\r\n]+)"?', txt, re.M)
+                    bg = os.path.normpath(os.path.join(folder, mm.group(1).strip())) if mm else None
+                except OSError:
+                    bg = None
+                if not bg or not bg.startswith(os.path.normpath(folder)) or not os.path.isfile(bg):
+                    return self._send(404, {"error": "no background"})
+                ext = os.path.splitext(bg)[1].lower()
+                return self._raw(open(bg, "rb").read(), "image/png" if ext == ".png" else "image/jpeg", {"Cache-Control": "max-age=86400"})
+            if path.startswith("/api/suggest/osuweb/"):
+                bid = re.sub(r"[^0-9]", "", path.rsplit("/", 1)[-1])
+                cdir = os.path.join(DATA, "suggest-osu")
+                fn = os.path.join(cdir, bid + ".osu")
+                if bid and not os.path.isfile(fn):
+                    try:
+                        from core.suggest import _get
+                        raw = _get(f"https://osu.ppy.sh/osu/{bid}", timeout=30)
+                        if b"[HitObjects]" not in raw:
+                            raise RuntimeError("not a beatmap")
+                        os.makedirs(cdir, exist_ok=True)
+                        with open(fn, "wb") as f:
+                            f.write(raw)
+                    except Exception as e:
+                        return self._send(404, {"error": str(e)})
+                if not bid or not os.path.isfile(fn):
+                    return self._send(404, {"error": "map not found"})
+                return self._raw(open(fn, "rb").read(), "text/plain; charset=utf-8")
+            if path == "/api/suggest/downloads":
+                return self._send(200, S.dl.jobs)
+            if path.startswith("/api/suggest/osu/"):
+                md5 = re.sub(r"[^0-9a-f]", "", path.rsplit("/", 1)[-1].lower())
+                m = next((x for x in S.lib.maps if x["md5"] == md5), None)
+                songs = library.stable_songs_dir(S.cfg.get("stable_path") or "")
+                fn = os.path.join(songs, m["folder"], m["file"]) if m and songs else None
+                if not fn or not os.path.isfile(fn):
+                    return self._send(404, {"error": "map not found"})
+                return self._raw(open(fn, "rb").read(), "text/plain; charset=utf-8")
+            if path == "/api/keyboard":
+                return self._send(200, keyboard_report())
+            if path == "/api/keys/now":
+                return self._send(200, keys_now())
+            if path == "/api/keys":
+                return self._send(200, S.keys.summary() if getattr(S, "keys", None) else {})
+            if path == "/api/history":
+                return self._send(200, dict(S.hist.public(), status=S.hist_imp.status()))
+            if path == "/api/history/status":
+                return self._send(200, S.hist_imp.status())
+            if path == "/api/history/missing":
+                m = history_missing()
+                return self._send(200, {"maps": len(m), "plays": sum(e["plays"] for e in m), "list": m[:500]})
+            if path == "/api/history/fetch-status":
+                return self._send(200, dict(S.maps.status(), songs=bool(S.cfg.get("songs_path") and os.path.isdir(S.cfg["songs_path"])),
+                                            api=bool(getattr(S, "osuapi", None) and S.osuapi.ready)))
+            if path == "/api/history/folders":
+                return self._send(200, {"folders": HIST.suggested_folders(S.cfg.get("stable_path") or "", S.cfg.get("lazer_path") or ""),
+                                        "can_pick": os.name == "nt"})
+            if path == "/api/profile/mini":
+                return self._send(200, S.prof.mini() if getattr(S, "prof", None) else {"known": False})
             if path == "/api/status":
                 if not S.paths_status.get("rewind_exe"):
                     S.paths_status["rewind_exe"] = rewind_installed()
@@ -1737,10 +2469,110 @@ class Handler(BaseHTTPRequestHandler):
                     key = play_key(rep)
                     set_folder(key, render=True if folder == "render" else None, analysis=None if folder == "render" else True)
                 return self._send(200, {"id": key})
+            if path.startswith("/api/history/"):
+                o = json.loads(body or b"{}")
+                act = path.split("/")[3]
+                if act == "scan":
+                    fs = [str(f) for f in (o.get("folders") or []) if f]
+                    missing = [f for f in fs if not os.path.isdir(f)]
+                    if not fs or len(missing) == len(fs):
+                        return self._send(400, {"error": "folder not found", "missing": missing})
+                    if not S.index.busy:
+                        threading.Thread(target=lambda: S.index.scan(S.cfg["songs_path"] if S.cfg["watch_stable"] else "",
+                                                                     S.cfg["lazer_path"] if S.cfg["watch_lazer"] else "", notify=False),
+                                         daemon=True).start()
+                    return self._send(200, {"ok": S.hist_imp.scan(fs), "missing": missing})
+                if act == "import":
+                    ok = S.hist_imp.start([str(p) for p in o.get("players") or []], pp=bool(o.get("pp", True)))
+                    return self._send(200, {"ok": ok})
+                if act == "open":
+                    return self._send(200, history_open(path.split("/")[4] if len(path.split("/")) > 4 else ""))
+                if act == "scores-check":
+                    return self._send(200, scores_check())
+                if act == "scores-restore":
+                    return self._send(200, scores_restore())
+                if act == "fetch-maps":
+                    m = history_missing()
+                    if not m:
+                        return self._send(200, {"ok": False, "error": "no missing maps"})
+                    songs = S.cfg.get("songs_path") or ""
+                    songs = songs if songs and os.path.isdir(songs) and o.get("target", "songs") == "songs" else ""
+                    out = os.path.join(HIST.downloads_dir(), "osu!review maps")
+                    return self._send(200, {"ok": S.maps.start([e["md5"] for e in m], songs_dir=songs, out_dir=out)})
+                if act == "fetch-cancel":
+                    S.maps.cancel()
+                    return self._send(200, {"ok": True})
+                if act == "fetch-open":
+                    f = S.maps.status().get("folder")
+                    if f and os.path.isdir(f) and os.name == "nt":
+                        os.startfile(f)
+                    return self._send(200, {"ok": True})
+                if act == "export-missing":
+                    m = history_missing()
+                    if not m:
+                        return self._send(200, {"ok": False, "error": "no missing maps"})
+                    out = os.path.join(HIST.downloads_dir(), "osu!review missing maps - collection.db")
+                    HIST.write_collection_db(out, {"osu!review – missing maps": [e["md5"] for e in m]})
+                    log(f"history: {len(m)} missing maps exported to {out}")
+                    if os.name == "nt":
+                        try:
+                            subprocess.Popen(["explorer", "/select,", out])
+                        except OSError:
+                            pass
+                    return self._send(200, {"ok": True, "path": out, "maps": len(m)})
+                if act == "cancel":
+                    S.hist_imp.cancel()
+                    return self._send(200, {"ok": True})
+                if act == "pick":
+                    return self._send(200, {"path": HIST.pick_folder()})
+                if act == "players":
+                    S.hist.set_players([str(p) for p in o.get("players") or []])
+                    return self._send(200, {"ok": True})
+                if act == "clear":
+                    if S.hist_imp.busy():
+                        return self._send(409, {"error": "import running"})
+                    S.hist.clear("history" if o.get("imported_only", True) else None)
+                    return self._send(200, {"ok": True})
+                return self._send(404, {"error": "not found"})
             if path.startswith("/api/folder/"):
                 pid = os.path.basename(path.split("/")[3])
                 o = json.loads(body or b"{}")
                 return self._send(200, {"ok": set_folder(pid, o.get("render"), o.get("analysis"))})
+            if path == "/api/profile/open":
+                uid = getattr(S, "prof", None) and S.prof.db.get("last")
+                if uid and str(uid).isdigit():
+                    webbrowser.open(f"https://osu.ppy.sh/users/{int(uid)}")
+                return self._send(200, {"ok": bool(uid)})
+            if path.startswith("/api/suggest/download/"):
+                sid = re.sub(r"[^0-9]", "", path.rsplit("/", 1)[-1])
+                if not sid:
+                    return self._send(400, {"error": "no set id"})
+                return self._send(200, S.dl.start(int(sid)))
+            if path.startswith("/api/suggest/web/"):
+                bid = re.sub(r"[^0-9]", "", path.rsplit("/", 1)[-1])
+                if path.endswith("/pps"):
+                    webbrowser.open("https://osu-pps.com/#/osu/maps")
+                    return self._send(200, {"ok": True})
+                if bid:
+                    webbrowser.open(f"https://osu.ppy.sh/b/{bid}")
+                return self._send(200, {"ok": bool(bid)})
+            if path == "/api/keys/analog/retry":
+                a = getattr(S, "analog", None)
+                if a is not None:
+                    a.retry()
+                    a.start()
+                return self._send(200, a.status() if a is not None else {"ok": False})
+            if path == "/api/profile/refresh":
+                if getattr(S, "prof", None):
+                    S.prof.refresh()
+                return self._send(200, {"ok": True})
+            if path == "/api/profile/goal":
+                o = json.loads(body or b"{}")
+                ok, v = _clean_setting("profile_goal", o.get("rank"))
+                if ok:
+                    S.cfg["profile_goal"] = max(0, int(v))
+                    S.save_cfg()
+                return self._send(200, {"ok": ok})
             if path == "/api/overlay/winpos":
                 w = json.loads(body or b"{}")
                 S.cfg["overlay_win"] = {k: int(w[k]) for k in ("x", "y", "w", "h") if isinstance(w.get(k), (int, float))}
@@ -1770,7 +2602,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif not new["tosu_auto"] and S.tosu_mgr.state == "running":
                         threading.Thread(target=S.tosu_mgr.stop, daemon=True).start()
                 if set(new) - {"osu_client_id", "osu_client_secret", "tosu_url"} - {"skin", "viewer_fps", "viewer_interp", "tablet_w", "tablet_h", "otd_hz_always", "tab_map", "auto_save_fail", "tosu_auto", "overlay",
-                                   "vol_music", "vol_hits", "vol_mute", "audio_offset", "render", "video_dir", "hud", "ui_theme"}:
+                                   "vol_music", "vol_hits", "vol_mute", "audio_offset", "render", "video_dir", "hud", "ui_theme", "ui_themelib", "ui_home"}:
                     S.watchers_built = False
                 else:
                     return self._send(200, {"ok": True})
@@ -1827,7 +2659,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             if path == "/api/render/hud":
                 try:
-                    n = S.renderer.hud_feed(body, final=self.headers.get("X-Final") == "1")
+                    n = S.renderer.hud_feed(body, final=self.headers.get("X-Final") == "1", layout=self.headers.get("X-Hud-Layout"))
                 except RuntimeError as e:
                     return self._send(409, {"ok": False, "error": str(e)})
                 return self._send(200, {"ok": True, "received": n})
@@ -1883,7 +2715,7 @@ class Handler(BaseHTTPRequestHandler):
                 opts = json.loads(body or b"{}")
                 opts["danser_over"] = {}
                 try:
-                    patch = S.renderer._patch(start_render(pid, opts, only_cfg=True))
+                    patch = S.renderer._patch(start_render(pid, opts, only_cfg=True, prepare=False))
                 except Exception as e:
                     return self._send(200, {"error": str(e)})
                 flat = {}
@@ -2091,6 +2923,7 @@ def main():
                 open_ui()
         return
     S.server = srv
+    S.hist = HIST.History(DATA, log)
     S.otd = OTDLive(log)
     S.shell = Shell(HERE, DATA, log)
     S.shell.fallback = lambda: open_ui(_no_shell=True)
@@ -2125,6 +2958,22 @@ def main():
         threading.Timer(4.0, overlay_apply).start()
     S.osuapi = OsuApi()
     S.osuapi.configure(S.cfg.get("osu_client_id"), S.cfg.get("osu_client_secret"))
+    S.prof = ProfileTracker(DATA, log, api=S.osuapi, cfg=lambda: S.cfg)
+    S.tosu.on_profile = S.prof.note
+    threading.Thread(target=lambda: (plays_summaries(), S.ovc.refresh() if getattr(S, "ovc", None) else None, keyboard_report()), daemon=True).start()
+    from core.analog import Analog
+    S.analog = Analog(log)
+    from core.kbdetect import Binds, KeyboardWatch
+    S.binds = Binds(DATA, lambda: S.cfg.get("stable_path") or "")
+    S.kbd = KeyboardWatch(DATA, _bind_vks, log, playing=_kb_playing, on_learn=_kb_learned).start()
+    from core.suggest import Library
+    S.lib = Library(lambda: S.cfg.get("stable_path") or "", log)
+    S.lib.ensure()
+    from core.suggest import PpsData, Downloader
+    S.pps = PpsData(DATA, log)
+    S.dl = Downloader(DATA, log)
+    S.keys = KEYCHECK.LiveKeys(DATA, _key_raw, log, enabled=lambda: bool(S.cfg.get("key_check", True)), analog=S.analog, device=lambda: S.kbd.last if time.time() - S.kbd.last_at < 3 else None).start()
+    threading.Thread(target=S.analog.start, daemon=True).start()
     if S.cfg["popup"] == "app":
         S.shell.ensure()          # one-time setup of the program window, in the background
     S.otd.dump_path = os.path.join(HERE, "diagnostics", "otd_raw.json")
@@ -2144,6 +2993,10 @@ def main():
     threading.Thread(target=S.updater.loop, daemon=True).start()
     S.lazer = LazerCalc(DATA, log)
     S.lazer.ensure_async()
+    S.maps = MapFetcher(DATA, log, api=S.osuapi, version=read_version().get("version") or "dev")
+    S.maps.on_done = lambda: threading.Thread(target=maps_downloaded, daemon=True).start()
+    S.hist_imp = HIST.Importer(S.hist, history_analyse, log, pp_one=history_pp, pp_ready=lambda: S.lazer.installed())
+    threading.Thread(target=history_backfill, daemon=True).start()
     threading.Thread(target=lazer_backfill, daemon=True).start()
     threading.Thread(target=pattern_backfill, daemon=True).start()
     S.rosu.ensure_async()

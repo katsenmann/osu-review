@@ -35,17 +35,25 @@ HOW IT WORKS
 
 THE TABS
 - Home:    your form, today's session, what to work on, top plays.
+           "Customize" lets you turn cards on/off, drag and resize them.
 - Scores:  the miss analyzer (new scores land here automatically).
            Delete a score with the X in the list, the Delete button or the
            Del key - undo within 6 seconds (Ctrl+Z).
+- Progress: import all your old replays and see how you improved over
+           months and years. Also: download maps you have replays of but
+           no longer installed.
+- Sessions, Map History, Suggestions: how a play session went, all your
+           scores on one map, and ranked maps that fit your skill.
 - Studio:  render replays to video with danser-go and our own HUD.
            It has its own render folder: drop the replays you want to
            render into the window while you are in Studio.
 - Tablet:  your OpenTabletDriver area live, plus an overall rating of the
            area from all your replays and a suggested size.
+- Keyboard: per-key timing, actuation point and rapid trigger.
+- Overlay: your plays of the selected map next to osu!'s song select.
 - Ctrl+K:  search scores, maps, players, settings and themes.
-- The paint palette (bottom left) customizes the look: colours, map
-  background, blur, font, density, slim sidebar. Themes can be shared as a code.
+- Customize (bottom left) changes the look: colours, map background,
+  blur, fonts, animations. Themes can be shared as a code.
 
 PP
 The client always uses the most exact source it has:

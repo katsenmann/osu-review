@@ -1,9 +1,10 @@
-__pycache__/
-*.pyc
+# local data - never upload
 data/
 diagnostics/
-python/
-runtime/
-*.osr
-build/
-dist/
+__pycache__/
+*.pyc
+
+# personal design (only on Katsenmann's PC)
+web/user.css
+web/user-*.jpg
+web/user-*.png

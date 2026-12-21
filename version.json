@@ -1,15 +1,15 @@
 {
-  "version": "1.0.0-beta.5",
+  "version": "1.0.0",
   "changes": {
     "en": [
-      "Song-select overlay: your local plays of the map you selected in osu! – best acc, pp if you FC (from tosu), your form and this session – right next to the song select. In-game via tosu, in OBS or as a small window. New Overlay tab with live preview, presets, colours, blocks and layout; modern style by default. Hides while you play and in the mod / beatmap menus.",
-      "Your osu! local scores (scores.db) now count in the overlay too, so plays from before osu!review show up.",
-      "osu!lazer: song and background of lazer-only maps are learned through tosu – the replay viewer has music and background without the map in osu!stable, and danser can render lazer-only maps.",
-      "Offline plays (not logged in, stable or lazer) now count as yours in all stats, marked \"offline\".",
-      "Studio: new preset \"Smooth 1080p60\" (strong motion blur), motion blur \"very smooth\", FPS up to 480 – with a guard against broken videos.",
-      "Security: other websites can no longer use or read osu!review's local server, your osu! API secret is stored encrypted and never shown, every download (updates, tosu, danser, Node, pp calculators, Python) is checked against its published checksum, and crafted maps/replays can't read other files or freeze the PC.",
-      "The osu! API key is clearly optional now – pp come from tosu / the pp calculator.",
-      "New dark setup design. Charts on the home screen no longer stretch with other window sizes."
+      "Progress: import all your old replays and see accuracy, UR, misses, aim and pp over months and years. Every old play opens like a normal score.",
+      "Missing maps: download every map you have replays of straight into your Songs folder, or export them as a collection for osu!Collector.",
+      "Map Suggestions, Session Review and Map History – what to play next, how your session went and all your scores on one map.",
+      "Your plays on this map: every score you set on a map side by side, right next to the Tablet card.",
+      "Home is yours: turn cards on or off, drag them anywhere, resize them, pick your Quick Overview numbers.",
+      "Keyboard page: per-key stats and much more exact actuation point / rapid trigger for analog keyboards.",
+      "Faster video renders: burning the HUD in takes a fraction of the time and much less RAM.",
+      "Fixes: correct play times, replays saved right after an update are no longer missed, no more 0pp from tosu, safer reload after updates."
     ]
   }
 }

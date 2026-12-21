@@ -1,7 +1,6 @@
 """Bridge to tosu (https://tosu.app) - if it runs next to osu!, we take its pp.
 
-tosu calculates pp with osu!lazer's own calculator (newer than rosu-pp, includes the
-latest pp updates). While you play we read its /json/v2 a few times per second and keep:
+tosu calculates pp itself with the current pp formulas. While you play we read its /json/v2 a few times per second and keep:
     - the live pp course (map time -> pp), exactly what tosu's overlay showed
     - the pp from the results screen
 and later match that to the replay (same map + same hit counts + same combo).
@@ -28,6 +27,7 @@ class TosuBridge:
         self.on_fail = None          # callback(info) once per failed play (health ran out, osu!stable)
         self.live = {}               # what osu! shows right now (state, selected map, mods) - for the overlay
         self.on_map = None           # callback(live) when the selected map or screen changes
+        self.on_profile = None       # callback(profile, client, playing) on every poll (who is logged in)
         self._map_key = None
         try:
             self.records = json.load(open(self.file, encoding="utf-8"))[-40:]
@@ -59,7 +59,7 @@ class TosuBridge:
             try:
                 d = self._get()
                 if not self.connected:
-                    self.log("tosu connected – pp now come from tosu (osu!lazer calculator)")
+                    self.log("tosu connected – pp now come from tosu")
                 self.connected = True
                 was = "ok"
                 st = int(((d.get("state") or {}).get("number")) or 0)
@@ -90,7 +90,14 @@ class TosuBridge:
                          "stars": (((bm.get("stats") or {}).get("stars")) or {}).get("total"),
                          "maxc": ((bm.get("stats") or {}).get("maxCombo")),
                          # where the map's files are (osu!lazer: inside its hashed file store)
-                         "folders": d.get("folders") or {}, "direct": d.get("directPath") or {}}
+                         "folders": d.get("folders") or {}, "direct": d.get("directPath") or {},
+                         "keybinds": (((d.get("settings") or {}).get("keybinds") or {}).get("osu")) or {}}
+            if self.on_profile and d.get("profile"):
+                try:
+                    pl = {"title": bm.get("title"), "version": bm.get("version"), "mods": mods, "md5": md5} if st in (PLAY, RESULTS) else None
+                    self.on_profile(d["profile"], d.get("client"), pl)
+                except Exception as e:
+                    self.log(f"tosu on_profile: {type(e).__name__}: {e}")
             key = (md5, st)
             if md5 and key != self._map_key and self.on_map:
                 self._map_key = key

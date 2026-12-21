@@ -222,13 +222,66 @@ class BeatmapIndex:
 
 
 class LazerFilesWatcher:
-    """Watches lazer's hashed files/ store for new replays (and new .osu files)."""
+    """Watches lazer's hashed files/ store for new replays (and new .osu files).
+
+    On Windows a background thread gets told by the system which files appear (ReadDirectoryChangesW),
+    so a new replay is seen right away and nothing has to walk the ~65 000 folders of the store.
+    A full walk still runs once at the start and then every few minutes as a safety net.
+    Files lazer still has open are retried instead of being forgotten."""
+
+    FULL_EVERY = 300
 
     def __init__(self, lazer_dir):
         self.files_dir = os.path.join(lazer_dir, "files") if lazer_dir else ""
         self.dir_mtimes = {}
         self.known = set()
         self.primed = False
+        self.retry = {}                 # path -> tries (file was locked / half written)
+        self.hot = set()                # files reported by the change thread
+        self.hot_lock = threading.Lock()
+        self.live = False               # change thread running
+        self.last_full = 0.0
+        if os.name == "nt" and self.files_dir and os.path.isdir(self.files_dir):
+            threading.Thread(target=self._changes, daemon=True, name="lazer-files").start()
+
+    def _changes(self):
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        k.CreateFileW.restype = wintypes.HANDLE
+        h = k.CreateFileW(self.files_dir, 0x0001, 0x1 | 0x2 | 0x4, None, 3, 0x02000000, None)  # LIST_DIRECTORY, share all, BACKUP_SEMANTICS
+        if not h or h == wintypes.HANDLE(-1).value:
+            return
+        buf = ctypes.create_string_buffer(64 * 1024)
+        got = wintypes.DWORD()
+        self.live = True
+        try:
+            while True:
+                ok = k.ReadDirectoryChangesW(h, buf, len(buf), True, 0x1 | 0x10, ctypes.byref(got), None, None)  # FILE_NAME | LAST_WRITE
+                if not ok:
+                    break
+                n = got.value
+                if not n:                # buffer overflow: let the next poll walk everything
+                    self.last_full = 0
+                    continue
+                off, found = 0, []
+                while True:
+                    nxt = int.from_bytes(buf.raw[off:off + 4], "little")
+                    action = int.from_bytes(buf.raw[off + 4:off + 8], "little")
+                    ln = int.from_bytes(buf.raw[off + 8:off + 12], "little")
+                    name = buf.raw[off + 12:off + 12 + ln].decode("utf-16-le", "replace")
+                    if action in (1, 3, 5):          # added, modified, renamed (new name)
+                        found.append(os.path.join(self.files_dir, name))
+                    if not nxt:
+                        break
+                    off += nxt
+                with self.hot_lock:
+                    self.hot.update(found)
+        except Exception:
+            pass
+        finally:
+            self.live = False
+            k.CloseHandle(h)
 
     def _subdirs(self):
         out = []
@@ -242,42 +295,78 @@ class LazerFilesWatcher:
             pass
         return out
 
+    def _check(self, p, new_replays, new_other):
+        try:
+            if not os.path.isfile(p):
+                return
+            with open(p, "rb") as f:
+                head = f.read(48)
+        except OSError:
+            self.retry[p] = self.retry.get(p, 0) + 1       # lazer still writing it: try again next poll
+            if self.retry[p] > 60:
+                self.retry.pop(p, None)
+            return
+        self.retry.pop(p, None)
+        if len(head) < 48 and self.retry.get(p, 0) < 5:
+            self.retry[p] = self.retry.get(p, 0) + 1
+            return
+        self.known.add(p)
+        if looks_like_osr(head):
+            new_replays.append(p)
+        else:
+            new_other.append(p)
+
     def poll(self):
-        """Returns list of new file paths that look like replays."""
+        """Returns (new replay paths, other new files)."""
         if not self.files_dir or not os.path.isdir(self.files_dir):
             return [], []
         new_replays, new_other = [], []
-        for d in self._subdirs():
-            try:
-                mt = os.stat(d).st_mtime
-            except OSError:
-                continue
-            if self.dir_mtimes.get(d) == mt:
-                continue
-            self.dir_mtimes[d] = mt
-            try:
-                names = os.listdir(d)
-            except OSError:
-                continue
-            for fn in names:
-                p = os.path.join(d, fn)
-                if p in self.known:
-                    continue
-                self.known.add(p)
-                if not self.primed:
-                    continue
+        for p in list(self.retry):
+            self._check(p, new_replays, new_other)
+        with self.hot_lock:
+            hot, self.hot = self.hot, set()
+        full = not self.primed or not self.live or time.time() - self.last_full > self.FULL_EVERY
+        if full:
+            self.last_full = time.time()
+            for d in self._subdirs():
                 try:
-                    with open(p, "rb") as f:
-                        head = f.read(48)
+                    mt = os.stat(d).st_mtime
                 except OSError:
-                    self.known.discard(p)
                     continue
-                if looks_like_osr(head):
-                    new_replays.append(p)
-                else:
-                    new_other.append(p)
-        self.primed = True
+                if self.dir_mtimes.get(d) == mt:
+                    continue
+                self.dir_mtimes[d] = mt
+                try:
+                    names = os.listdir(d)
+                except OSError:
+                    continue
+                for fn in names:
+                    p = os.path.join(d, fn)
+                    if p in self.known or p in self.retry:
+                        continue
+                    if not self.primed:
+                        try:
+                            recent = time.time() - os.path.getmtime(p) < 1800
+                        except OSError:
+                            recent = False
+                        if not recent:       # older files are known already; recent ones may be a replay we missed
+                            self.known.add(p)
+                            continue
+                        self._check(p, new_replays, new_other)
+                        continue
+                    self._check(p, new_replays, new_other)
+            self.primed = True
+        # files the system reported - also the ones that appeared while the first walk was still running
+        # (a replay saved right after the app started used to slip through between walk and change thread)
+        for p in hot:
+            if p not in self.known and p not in self.retry and os.path.isfile(p):
+                self._check(p, new_replays, new_other)
         return new_replays, new_other
+
+    def rescan(self):
+        """Walk everything again on the next poll (e.g. a lazer score screen showed up but no replay arrived)."""
+        self.last_full = 0
+        self.dir_mtimes.clear()
 
 
 class FolderWatcher:

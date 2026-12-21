@@ -1,69 +1,123 @@
 <p align="center">
-  <img src="docs/img/home.jpg" alt="osu!review home screen" width="900">
+  <img src="docs/img/logo.svg" width="84" alt="osu!review logo">
 </p>
 
 <h1 align="center">osu!review</h1>
-<p align="center"><b>Replay analysis right after every score.</b><br>
-Misses with reasons, hit error, aim, streams & jumps, your tablet area – and a studio to render replays as video.</p>
 
 <p align="center">
-  <a href="https://github.com/katsenmann/osu-review/releases/latest/download/osu-review-Setup.exe"><b>Download for Windows</b></a> (Setup, 12 MB) ·
-  <a href="https://katsenmann.github.io/osu-review/">Website</a>
+  <b>Know why you missed.</b><br>
+  Free replay analyzer for <b>osu!stable</b> and <b>osu!lazer</b> – every miss explained right after you play,<br>
+  your progress over the years, and a studio to render replays as video.
 </p>
+
+<p align="center">
+  <a href="https://github.com/katsenmann/osu-review/releases/latest"><img src="https://img.shields.io/github/v/release/katsenmann/osu-review?style=for-the-badge&color=ff5fa2&label=version" alt="latest version"></a>
+  <a href="https://github.com/katsenmann/osu-review/releases"><img src="https://img.shields.io/github/downloads/katsenmann/osu-review/total?style=for-the-badge&color=b07cff" alt="downloads"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1e1927?style=for-the-badge" alt="Windows 10 and 11">
+</p>
+
+<p align="center">
+  <a href="https://github.com/katsenmann/osu-review/releases/latest/download/osu-review-Setup.exe"><b>⬇ Download for Windows</b></a>
+  &nbsp;·&nbsp; <a href="https://katsenmann.github.io/osu-review/">Website</a>
+  &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
+  &nbsp;·&nbsp; <a href="https://github.com/katsenmann/osu-review/issues">Report a bug</a>
+</p>
+
+<p align="center">
+  <img src="docs/img/home.jpg" alt="osu!review home screen" width="920">
+</p>
+
+osu!review runs quietly in the background. As soon as you finish a score, the analysis opens by itself – no uploading, no waiting, everything stays on your PC.
 
 ---
 
-## What it does
+## Every score, explained
 
-osu!review runs quietly in the background. As soon as you finish a score in **osu!stable** or **osu!lazer**, the analysis pops up:
+<img src="docs/img/analysis.jpg" alt="Misses with reasons" width="100%">
 
-- **Miss analyzer** – every miss and slider break with the reason (clicked off target, note lock, too early/late, slider end…), replayed with osu!'s own rules.
-- **Replay viewer** – your skin, the song and hitsounds, frame-by-frame, aim lens, cursor path, Hidden toggle.
-- **Big view** – live panels next to the playfield: what's happening now, aim on your last jumps, cursor speed, your pen on the tablet, timing of the last hits and a key overlay.
-- **Streams & jumps** – stamina curve, timing drift, alternation, over/undershoot by distance and direction, corrections and your stream/jump limits.
-- **Tablet & area** – your OpenTabletDriver area live, report rate, and an overall rating of your area from all your replays.
-- **Song-select overlay** – your local plays of the selected map right next to osu!'s song select: best acc, pp *if you FC*, your form and this session. In-game (via tosu), in OBS or as a small window, fully customisable – and out of the way while you play or open the mod/beatmap menus.
-- **pp** – from tosu or the pp calculator, live. An osu! API key is optional (only for the servers' official value).
-- **Studio** – render replays to video with danser-go, with a HUD (pp counter, key overlay), motion blur, up to 4K and 480 FPS.
-- **osu!lazer too** – lazer-only maps get their song and background in the replay viewer and can be rendered, offline plays (not logged in) count as yours.
-- **Your look** – themes, map backgrounds, colours, fonts, Ctrl+K command bar.
+- **Miss reasons** – every miss and slider break with its cause (clicked off target, note lock, too early/late, slider end…), replayed with osu!'s own rules.
+- **Timeline** of every hit, hit error and unstable rate – click to jump there in the replay.
+- **Streams & jumps** – stamina curve, alternation, over/undershoot by distance and direction, and your stream and jump limits.
+- **What to learn from the play** – the patterns that cost you the most.
 
-<p align="center">
-  <img src="docs/img/analysis.jpg" width="49%"> <img src="docs/img/replay.jpg" width="49%">
-  <img src="docs/img/streams.jpg" width="98%">
-</p>
+## Watch it back, frame by frame
+
+<img src="docs/img/replay.jpg" alt="Replay viewer" width="100%">
+
+- Your **skin, the song and hitsounds**, frame-by-frame, cursor path, aim lens, jump to the next miss.
+- **Big view** with live panels: aim on your last jumps, cursor speed, your pen on the tablet, hit timing, key overlay.
+- **Your plays on this map** – every score you ever set on it, side by side, with what changed.
+
+## Your progress over the years
+
+<img src="docs/img/progress.jpg" alt="Progress over time" width="100%">
+
+- **Import all your old replays at once** – osu!stable's `Data/r` and `Replays`, osu!lazer's file store or any folder.
+- Accuracy, UR, misses, aim, pp and stars **per month, quarter or year**, and how your miss reasons changed.
+- Every old play **opens like a new one**, with the full analysis.
+- **Missing maps** – replays of maps you deleted? Download them all back into your Songs folder, or export a collection for osu!Collector.
+
+## Sessions and map history
+
+<img src="docs/img/session.jpg" alt="Session Review" width="100%">
+
+- **Session Review** – warm-up, peak, when you start getting tired, best and worst plays.
+- **Map History** – all your scores on one map: then vs. now, misses per part of the song, two replays on top of each other.
+- **When you play best** – time of day, weekday and warm-up.
+
+## And more
+
+| | |
+|---|---|
+| 🖊️ **Tablet & area** | Your OpenTabletDriver area live, report rate, and an overall rating of your area from all your replays. |
+| ⌨️ **Keyboard** | Per-key timing, chatter and stream speed – on analog keyboards also actuation point and rapid trigger, to about 0.05 mm. |
+| 🎬 **Studio** | Render replays to video with danser-go: HUD with pp counter and key overlay, motion blur, up to 4K and 480 FPS. |
+| ✨ **Map Suggestions** | Ranked maps that fit your skill, with the pp you'd get at your usual accuracy and a one-click download. |
+| 🖥️ **Song-select overlay** | Your local plays of the selected map next to osu!'s song select – in-game via tosu, in OBS or as a small window. Hides while you play. |
+| 👤 **Profile** | Your rank and pp over time, built up live while you play – no API key needed. |
+| 📈 **Live pp** | From tosu or osu!lazer's own calculator. An osu! API key is optional (only for the official value). |
+| 🎨 **Make it yours** | Arrange the Home screen (turn cards on/off, drag, resize), themes, map backgrounds, fonts, Ctrl+K command bar. |
+
+> [!NOTE]
+> **Fair play:** osu!review works with your replays *after* you played. It never plays, aims or clicks for you and gives no in-game advantage. The overlay only shows your own past plays at song select and hides as soon as a map starts.
+
+---
 
 ## Install
 
-**You need:** Windows 10 or 11 and osu! (stable and/or lazer). Nothing else – no Python, no extra downloads by hand.
+**You need:** Windows 10 or 11 and osu! (stable and/or lazer). Nothing else – no Python, no account, no admin rights.
 
-1. **Download the setup:** [**osu-review-Setup.exe**](https://github.com/katsenmann/osu-review/releases/latest/download/osu-review-Setup.exe) (about 12 MB).
-   If your browser asks whether to keep the file, choose **Keep**.
-2. **Open it.** Windows will most likely show a blue box saying *"Windows protected your PC"*.
-   Click **More info** – only then a **Run anyway** button shows up – and click it.
-   <sub>Why? osu!review is a free hobby project and isn't signed with a paid certificate, so Windows doesn't know it yet. The whole source code is right here in this repository.</sub>
-3. **Click through the setup.** It doesn't need admin rights. You can choose a desktop shortcut and whether osu!review should start with Windows (recommended – then it's always ready when you play).
+1. **Download** [**osu-review-Setup.exe**](https://github.com/katsenmann/osu-review/releases/latest/download/osu-review-Setup.exe) (about 12 MB). If your browser asks, choose **Keep**.
+2. **Open it.** Windows will most likely say *"Windows protected your PC"* – click **More info**, then **Run anyway**.
+   <sub>osu!review is a free hobby project and isn't signed with a paid certificate, so Windows doesn't know it yet. The whole source code is right here.</sub>
+3. **Click through the setup.** Choose a desktop shortcut and, best, *start with Windows* – then it's always ready when you play.
 4. **Play osu! as usual.** When you finish a score, the analysis opens by itself.
 
-That's it. osu!review finds your osu! folders on its own. If it ever doesn't, set them in **Settings → osu! folders**.
+osu!review finds your osu! folders on its own. If it ever doesn't, set them in **Settings → osu! folders**.
 
-### Good to know
+<details>
+<summary><b>Good to know</b></summary>
 
-- **It lives next to the clock.** osu!review keeps running in the background so it can catch your scores – look for the osu!review icon in the tray next to the clock (maybe behind the little **^** arrow). Right-click it to open, check for updates or quit. Closing the window doesn't stop it, *Quit* does.
-- **Updates come by themselves.** When there's a new version, osu!review shows a notice with an **Update now** button – one click, your scores and settings stay. You can also check by hand in **Settings → General → Updates**.
-- **Failed plays:** osu! doesn't keep a replay when you fail. In osu!stable press **F2** on the game over screen (or turn on **Settings → osu! → Save failed plays automatically** – osu!review does it for you); in osu!lazer click the save button on the fail screen. osu!review then analyses it up to the point where you failed.
-- **tosu is built in:** osu!review downloads [tosu](https://github.com/tosuapp/tosu) once and runs it quietly in the background (live pp, failed-play detection). Already running your own tosu? Then that one is used. Off switch: **Settings → pp**.
-- **Uninstall:** Windows **Settings → Apps → Installed apps → osu!review → Uninstall**. It asks whether to also delete your analysed scores – say **No** if you might come back.
-- **Tablet stats:** need [OpenTabletDriver](https://opentabletdriver.net/). Everything else works without it.
+- **It lives next to the clock.** Look for the osu!review icon in the tray (maybe behind the **^**). Right-click it to open, check for updates or quit. Closing the window doesn't stop it – *Quit* does.
+- **Updates come by themselves** – a notice with **Update now**, one click, your scores and settings stay.
+- **Failed plays:** osu! doesn't keep a replay when you fail. In stable press **F2** on the fail screen (or turn on *Save failed plays automatically* in Settings); in lazer click the save button. The analysis goes up to the point where you failed.
+- **tosu is built in** – downloaded once and run quietly in the background for live pp. Already running your own tosu? Then that one is used.
+- **Tablet stats** need [OpenTabletDriver](https://opentabletdriver.net/). Everything else works without it.
+- **Uninstall:** Windows **Settings → Apps → osu!review → Uninstall**. It asks whether to keep your analysed scores.
 
-### Something's not right?
+</details>
+
+<details>
+<summary><b>Something's not right?</b></summary>
 
 | Problem | What to do |
 |---|---|
-| Windows blocks the setup | Click **More info → Run anyway** (see step 2). Some antivirus programs are extra careful with new programs – allow it there too. |
-| Nothing opens after a score | Is osu!review running? Check the tray next to the clock. Then check **Settings → osu! folders**. |
-| The window stays empty or grey | Close it and start osu!review again from the Start menu. It needs Microsoft's *WebView2* – already part of Windows 10/11; if it's missing, get it [here](https://developer.microsoft.com/microsoft-edge/webview2/). |
+| Windows blocks the setup | Click **More info → Run anyway**. Some antivirus programs are extra careful with new programs – allow it there too. |
+| Nothing opens after a score | Is osu!review running? Check the tray next to the clock, then **Settings → osu! folders**. |
+| The window stays empty or grey | Start osu!review again from the Start menu. It needs Microsoft's [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which is part of Windows 10/11. |
 | Anything else | [Open an issue](https://github.com/katsenmann/osu-review/issues) and attach `log.txt` and `window.log` from `%APPDATA%\osu-review` (paste that into the Explorer address bar). |
+
+</details>
 
 <details>
 <summary><b>Without installer (ZIP, for advanced users)</b></summary>
@@ -76,12 +130,12 @@ That's it. osu!review finds your osu! folders on its own. If it ever doesn't, se
 
 ## Data & privacy
 
-Everything stays on your PC: scores and settings live in `%APPDATA%\osu-review`, the app only listens on `127.0.0.1:47290` and only answers its own window (other websites can't use it). Online it only checks GitHub for new versions and downloads the tools it needs (tosu, Node.js and the pp calculators, danser-go for videos) – every download is checked against its published checksum – and, if you set it up, talks to the osu! API. Your API secret is stored encrypted for your Windows account. No telemetry.
+Everything stays on your PC: scores and settings live in `%APPDATA%\osu-review`, and the app only listens on `127.0.0.1:47290` for its own window. Online it only checks GitHub for new versions, downloads the tools it needs (tosu, Node.js and the pp calculators, danser-go for videos) – each checked against its published checksum – and, when you ask for it, maps from public beatmap mirrors and the osu-pps map list. With an osu! API key set up, it also talks to the osu! API; the secret is stored encrypted for your Windows account. **No telemetry.**
 
 ## Thanks to
 
-[danser-go](https://github.com/Wieku/danser-go) (video rendering) · [rosu-pp](https://github.com/MaxOhn/rosu-pp) · [tosu](https://github.com/tosuapp/tosu) and its lazer calculator build · [OpenTabletDriver](https://github.com/OpenTabletDriver/OpenTabletDriver) · the osu! team
+[danser-go](https://github.com/Wieku/danser-go) · [rosu-pp](https://github.com/MaxOhn/rosu-pp) · [tosu](https://github.com/tosuapp/tosu) · [OpenTabletDriver](https://github.com/OpenTabletDriver/OpenTabletDriver) · [osu-pps](https://osu-pps.com) · the beatmap mirrors catboy.best, nerinyan, osu.direct and hinamizawa · Yousniff (Progress page) · the osu! team
 
 ---
 
-<p align="center">Made by Katsenmann x Claude · not affiliated with ppy / osu!</p>
+<p align="center"><sub>Made by Katsenmann x Claude · not affiliated with ppy / osu!</sub></p>

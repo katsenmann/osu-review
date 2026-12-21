@@ -177,7 +177,7 @@ class Renderer:
         return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
 
     # ------------------------------------------------------------ HUD compositing
-    def hud_feed(self, data, final=False):
+    def hud_feed(self, data, final=False, layout=None):
         """Receives a batch of HUD frames from the page and pipes them to ffmpeg as raw RGBA.
         Entry: [4 byte length][zlib-compressed RGBA]; length 0 = same picture as the frame before.
         (danser's ffmpeg has no PNG support, raw video is the only thing it can read.)"""
@@ -191,9 +191,25 @@ class Renderer:
             if not ff:
                 raise RuntimeError("ffmpeg not found")
             cfg = job["cfg"]
+            # the page sends only the HUD's parts packed into one small picture ("atlas"); ffmpeg cuts them
+            # apart and lays each onto its place. No layout = full-size frames (old way).
+            lay = self._hud_layout(layout, h)
+            h["fw"], h["fh"] = (lay["aw"], lay["ah"]) if lay else (h["w"], h["h"])
+            if lay:
+                R = lay["rects"]
+                fc = (f'[1:v]split={len(R)}' + "".join(f"[s{i}]" for i in range(len(R))) + ";") if len(R) > 1 else "[1:v]null[s0];"
+                prev = "0:v"
+                for i, (x, y, w, hh, oy) in enumerate(R):
+                    out = "v" if i == len(R) - 1 else f"t{i}"
+                    fc += f"[s{i}]crop={w}:{hh}:0:{oy}[c{i}];[{prev}][c{i}]overlay={x}:{y}:eof_action=pass:format=auto[{out}];"
+                    prev = out
+                fc = fc.rstrip(";")
+                self.log(f"HUD: {len(R)} area(s), {lay['aw']}x{lay['ah']} instead of {h['w']}x{h['h']}")
+            else:
+                fc = "[0:v][1:v]overlay=0:0:eof_action=pass:format=auto[v]"
             args = [ff, "-y", "-hide_banner", "-loglevel", "error", "-i", h["base"],
-                    "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f'{h["w"]}x{h["h"]}', "-framerate", str(h["fps"]), "-i", "-",
-                    "-filter_complex", "[0:v][1:v]overlay=0:0:eof_action=pass:format=auto[v]",
+                    "-thread_queue_size", "16", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f'{h["fw"]}x{h["fh"]}', "-framerate", str(h["fps"]), "-i", "-",
+                    "-filter_complex", fc,
                     "-map", "[v]", "-map", "0:a?"] + h.get("enc_args", FFMPEG_ENC["x264"]) + \
                    ["-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", h["final"]]
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
@@ -206,7 +222,7 @@ class Renderer:
         if h.get("failed"):
             raise RuntimeError("Burning in the HUD failed: " + h["failed"])
         proc = h["proc"]
-        cfg_size = h["w"] * h["h"] * 4
+        cfg_size = h["fw"] * h["fh"] * 4
         i = 0
         n = 0
         try:
@@ -227,10 +243,36 @@ class Renderer:
             raise RuntimeError("Burning in the HUD failed: " + h["failed"])
         h["received"] += n
         job["progress"] = round(100 * h["received"] / max(1, h["frames"]), 1)
+        # own time estimate for this phase (danser's "eta" from the render phase is stale here)
+        t0 = h.setdefault("t0", time.time())
+        el = time.time() - t0
+        if h["received"] > 30 and el > 2:
+            left = el * (h["frames"] - h["received"]) / h["received"]
+            job["eta"] = f"{int(left // 60)}m {int(left % 60):02d}s" if left >= 60 else f"{int(left)}s"
         if final:
             proc.stdin.close()
             h["final_sent"] = True
         return h["received"]
+
+    @staticmethod
+    def _hud_layout(layout, h):
+        """Checks the rectangles the page sent: inside the video, inside the atlas, sane sizes."""
+        try:
+            lay = json.loads(layout) if isinstance(layout, str) else layout
+            if not lay:
+                return None
+            aw, ah, R = int(lay["aw"]), int(lay["ah"]), lay["rects"]
+            if not (0 < len(R) <= 12 and 0 < aw <= h["w"] and 0 < ah <= h["h"] * 3):
+                return None
+            out = []
+            for r in R:
+                x, y, w, hh, oy = (int(v) for v in r)
+                if w <= 0 or hh <= 0 or x < 0 or y < 0 or x + w > h["w"] or y + hh > h["h"] or w > aw or oy < 0 or oy + hh > ah:
+                    return None
+                out.append((x, y, w, hh, oy))
+            return {"aw": aw, "ah": ah, "rects": out}
+        except Exception:
+            return None
 
     def status(self):
         with self.lock:
@@ -477,7 +519,7 @@ class Renderer:
 
     def _hud_phase(self, job, base):
         cfg = job["cfg"]
-        job.update(status="hud", progress=0, detail="")
+        job.update(status="hud", progress=0, detail="", eta=None, fps=None)
         try:
             enc_args, notes = self._preflight(base, cfg.get("encoder"))
         except Exception as e:
