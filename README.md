@@ -24,12 +24,23 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/home.jpg" alt="osu!review home screen" width="920">
+  <img src="docs/img/start.jpg" alt="osu!review start screen" width="920">
 </p>
 
 osu!review runs quietly in the background. As soon as you finish a score, the analysis opens by itself – no uploading, no waiting, everything stays on your PC.
 
+> **New in v1.1.0:** a new interface, a start screen like in osu!, a music player, interface sounds and your skin's cursor. [See everything that changed](CHANGELOG.md)
+
 ---
+
+## Feels like osu!
+
+<img src="docs/img/home.jpg" alt="Home with your latest play" width="100%">
+
+- **Start screen** with a logo that moves to your music. **Esc** always goes one step back.
+- **Music player** – the songs of your maps, on every page. Mouse wheel or Alt + wheel sets the volume; it pauses while you play or watch a replay.
+- **Your skin** – use its cursor and its menu sounds in the app.
+- **New or Classic** – dock at the bottom or sidebar on the left, switch any time in Settings.
 
 ## Every score, explained
 
@@ -38,6 +49,7 @@ osu!review runs quietly in the background. As soon as you finish a score, the an
 - **Miss reasons** – every miss and slider break with its cause (clicked off target, note lock, too early/late, slider end…), replayed with osu!'s own rules.
 - **Timeline** of every hit, hit error and unstable rate – click to jump there in the replay.
 - **Streams & jumps** – stamina curve, alternation, over/undershoot by distance and direction, and your stream and jump limits.
+- **Difficulty graph** – how hard each part of the map is, for aim and speed, right in the timeline.
 - **What to learn from the play** – the patterns that cost you the most.
 
 ## Watch it back, frame by frame
@@ -65,13 +77,19 @@ osu!review runs quietly in the background. As soon as you finish a score, the an
 - **Map History** – all your scores on one map: then vs. now, misses per part of the song, two replays on top of each other.
 - **When you play best** – time of day, weekday and warm-up.
 
+## Render it
+
+<img src="docs/img/studio.jpg" alt="Studio" width="100%">
+
+- Turn any replay into a video with danser-go: **HUD with pp counter and key overlay**, motion blur, up to 4K and 480 FPS.
+- See the result live while you change skin, HUD and volume.
+
 ## And more
 
 | | |
 |---|---|
 | 🖊️ **Tablet & area** | Your OpenTabletDriver area live, report rate, and an overall rating of your area from all your replays. |
 | ⌨️ **Keyboard** | Per-key timing, chatter and stream speed – on analog keyboards also actuation point and rapid trigger, to about 0.05 mm. |
-| 🎬 **Studio** | Render replays to video with danser-go: HUD with pp counter and key overlay, motion blur, up to 4K and 480 FPS. |
 | ✨ **Map Suggestions** | Ranked maps that fit your skill, with the pp you'd get at your usual accuracy and a one-click download. |
 | 🖥️ **Song-select overlay** | Your local plays of the selected map next to osu!'s song select – in-game via tosu, in OBS or as a small window. Hides while you play. |
 | 👤 **Profile** | Your rank and pp over time, built up live while you play – no API key needed. |
@@ -99,7 +117,7 @@ osu!review finds your osu! folders on its own. If it ever doesn't, set them in *
 <summary><b>Good to know</b></summary>
 
 - **It lives next to the clock.** Look for the osu!review icon in the tray (maybe behind the **^**). Right-click it to open, check for updates or quit. Closing the window doesn't stop it – *Quit* does.
-- **Updates come by themselves** – a notice with **Update now**, one click, your scores and settings stay.
+- **Updates** – osu!review looks for new versions by itself and shows a notice. Click **Update now** and it installs itself; your scores and settings stay.
 - **Failed plays:** osu! doesn't keep a replay when you fail. In stable press **F2** on the fail screen (or turn on *Save failed plays automatically* in Settings); in lazer click the save button. The analysis goes up to the point where you failed.
 - **tosu is built in** – downloaded once and run quietly in the background for live pp. Already running your own tosu? Then that one is used.
 - **Tablet stats** need [OpenTabletDriver](https://opentabletdriver.net/). Everything else works without it.

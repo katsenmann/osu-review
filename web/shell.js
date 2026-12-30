@@ -621,14 +621,16 @@ const HW = {   // every card that can live on Home: name, group, icon, default w
   overlay:  { n: "Song-select Overlay",g: "Tools",    ic: "overlay",  w: 4 }
 };
 const HL_NAMES = Object.fromEntries(Object.entries(HW).map(([k, v]) => [k, v.n]));
-const HL_DEF_ROWS = [["latest", "profile"], ["overview", "modules"], ["recent", "form", "limits"]];
+const HL_DEF_ROWS = window.UI_NOVA ? [["latest", "recent"], ["overview", "profile"], ["form", "limits"]] : [["latest", "profile"], ["overview", "modules"], ["recent", "form", "limits"]];
+const HL_KEY = window.UI_NOVA ? "osr_home_nx" : "osr_home";   // each interface keeps its own Home layout
+if(window.UI_NOVA) HW.recent.w = 5;
 const HL_SIZES = [[3, "S"], [5, "M"], [7, "L"], [10, "XL"]];
 // values Quick Overview can show (4 at a time)
 const QO_OPTS = { n: "Scores analyzed", acc: "Avg. accuracy", best: "Best pp", ur: "Avg. unstable rate", fc: "Full combos", stars: "Avg. stars", miss: "Misses per play", pass: "Pass rate", combo: "Best combo" };
 const QO_DEF = ["n", "acc", "best", "ur"];
-let HL = (() => { try{ return JSON.parse(localStorage.getItem("osr_home") || "null") || {}; }catch(_){ return {}; } })();
+let HL = (() => { try{ return JSON.parse(localStorage.getItem(HL_KEY) || "null") || {}; }catch(_){ return {}; } })();
 let HL_EDIT = false;
-function hlSave(){ try{ localStorage.setItem("osr_home", JSON.stringify(HL)); }catch(_){} api("/api/settings", { method: "POST", body: JSON.stringify({ ui_home: HL }) }).catch(() => {}); }
+function hlSave(){ try{ localStorage.setItem(HL_KEY, JSON.stringify(HL)); }catch(_){} api("/api/settings", { method: "POST", body: JSON.stringify({ [window.UI_NOVA ? "ui_home_nx" : "ui_home"]: HL }) }).catch(() => {}); }
 const hlW = (k, w) => Math.max(1, Math.min(12, +w || (HW[k] || {}).w || 4));
 // rows of { k, w }; built from the old order/hidden settings the first time
 function hlRows(){
@@ -1012,6 +1014,7 @@ async function shPlayCard(id){
 
 /* ---------------------------------------------------------------- motion helpers */
 (function shBoot(){
+  if(window.UI_NOVA || (typeof localStorage !== "undefined" && localStorage.getItem("osr_start") !== "off")) return;      // the start screen (launch.js) does this
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   try{ const st = JSON.parse(sessionStorage.getItem("osr_state") || "null"); if(st && Date.now() - (st.ts || 0) < 20000) return; }catch(_){}
   document.body.classList.add("boot"); const d = document.createElement("div"); d.className = "bootlogo"; d.innerHTML = '<div class="logo">!</div>'; document.body.appendChild(d);

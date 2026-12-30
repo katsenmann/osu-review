@@ -107,6 +107,12 @@ DEFAULTS = {
     "ui_theme": {},          # client design (colours, glass, font, density, sidebar)
     "ui_themelib": [],       # saved designs (Customize design -> My themes)
     "ui_home": {},           # home dashboard layout (order, hidden, size)
+    "ui_home_nx": {},        # the same for the new interface
+    "ui_mode": "nova",       # nova (dock) | classic (sidebar)
+    "ui_start": True,        # start screen when the window opens
+    "ui_cursor": {},         # skin cursor as mouse pointer (web/cursor.js)
+    "ui_sound": {},          # volume dials, interface sounds, music on start (web/sound.js)
+    "win_frame": True,       # Windows: no separate title bar (window.py)
     "hud": {},               # HUD layout / style
 }
 
@@ -138,6 +144,8 @@ def _clean_setting(k, v):
             if k == "rewind_exe" and v and os.name == "nt" and not v.lower().endswith(".exe"):
                 return False, None
             if k == "popup" and v not in ("app", "browser", "off"):
+                return False, None
+            if k == "ui_mode" and v not in ("nova", "classic"):
                 return False, None
             return True, v
     except (TypeError, ValueError, OverflowError):
@@ -294,10 +302,8 @@ def log(*a):
 class State:
     def __init__(self):
         self.cfg = dict(DEFAULTS)
-        try:
-            self.cfg.update(json.load(open(CONFIG_FILE, encoding="utf-8")))
-        except Exception:
-            pass
+        self.cfg_lock = threading.Lock()
+        self.cfg.update(self._read_cfg())
         enc = self.cfg.get("osu_client_secret") or ""
         self.cfg["osu_client_secret"] = SECRET.unprotect(enc)
         self.autodetect()
@@ -335,13 +341,35 @@ class State:
         if not c["otd_path"]:
             c["otd_path"] = tablet.default_settings_path()
 
+    @staticmethod
+    def _read_cfg():
+        """The saved settings. If the file is damaged, the last good copy is used and the damaged one is kept aside."""
+        for fp in (CONFIG_FILE, CONFIG_FILE + ".bak"):
+            if not os.path.isfile(fp):
+                continue
+            try:
+                with open(fp, encoding="utf-8") as f:
+                    c = json.load(f)
+                if isinstance(c, dict):
+                    return c
+                raise ValueError("not a settings file")
+            except (OSError, ValueError) as e:
+                log(f"settings: can't read {os.path.basename(fp)} ({type(e).__name__})")
+                try:
+                    shutil.copy2(fp, fp + ".broken")
+                except OSError:
+                    pass
+        return {}
+
     def save_cfg(self):
-        out = dict(self.cfg)
-        out["osu_client_secret"] = SECRET.protect(out.get("osu_client_secret") or "")
-        tmp = CONFIG_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(out, f, indent=2)
-        os.replace(tmp, CONFIG_FILE)
+        with self.cfg_lock:                          # sliders save often; two saves must never share the temp file
+            out = dict(self.cfg)
+            out["osu_client_secret"] = SECRET.protect(out.get("osu_client_secret") or "")
+            tmp = CONFIG_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(out, f, indent=2)
+            shutil.copyfile(tmp, CONFIG_FILE + ".bak")
+            os.replace(tmp, CONFIG_FILE)
 
     def public_cfg(self):
         """Settings for the UI - without the real API secret."""
@@ -1510,7 +1538,7 @@ def history_open(key):
 
 
 def prune():
-    keep = int(S.cfg.get("keep_plays", 300))
+    keep = max(20, int(S.cfg.get("keep_plays", 300)))
     opened = set(_hist_open_ids())
     files = sorted((os.path.getmtime(os.path.join(PLAYS, f)), f) for f in os.listdir(PLAYS)
                    if f.endswith(".json") and f[:-5] not in opened)
@@ -2252,7 +2280,7 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/mapsnd/"):
                 parts = path.split("/")
                 p = load_play(parts[3])
-                name = urllib.parse.unquote(parts[4]).lower()
+                name = urllib.parse.unquote(parts[4]).lower() if len(parts) > 4 else ""
                 folders = {play_media(p)["dir"], os.path.dirname((p.get("beatmap") or {}).get("path", ""))}
                 if re.fullmatch(r"[a-z0-9\-]+", name):
                     for d in folders:
@@ -2602,7 +2630,8 @@ class Handler(BaseHTTPRequestHandler):
                     elif not new["tosu_auto"] and S.tosu_mgr.state == "running":
                         threading.Thread(target=S.tosu_mgr.stop, daemon=True).start()
                 if set(new) - {"osu_client_id", "osu_client_secret", "tosu_url"} - {"skin", "viewer_fps", "viewer_interp", "tablet_w", "tablet_h", "otd_hz_always", "tab_map", "auto_save_fail", "tosu_auto", "overlay",
-                                   "vol_music", "vol_hits", "vol_mute", "audio_offset", "render", "video_dir", "hud", "ui_theme", "ui_themelib", "ui_home"}:
+                                   "vol_music", "vol_hits", "vol_mute", "audio_offset", "render", "video_dir", "hud", "ui_theme", "ui_themelib", "ui_home", "ui_home_nx", "ui_mode", "ui_start", "win_frame", "ui_sound", "ui_cursor",
+                                   "popup", "bring_to_front"}:
                     S.watchers_built = False
                 else:
                     return self._send(200, {"ok": True})
@@ -2898,6 +2927,7 @@ class Server(ThreadingHTTPServer):
     # Windows' SO_REUSEADDR lets a second instance bind the same port -> use exclusive bind there
     allow_reuse_address = os.name != "nt"
     daemon_threads = True
+    request_queue_size = 64       # the page opens a dozen files at once; with the default of 5 Windows refuses some while the app is still starting
 
     def server_bind(self):
         if os.name == "nt":

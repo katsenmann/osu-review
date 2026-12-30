@@ -84,6 +84,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card h3{margin:0 0 4px;font-size:15px}
 .card .hint{color:var(--ink3);font-size:12px;margin-bottom:10px}
 .full{grid-column:1/-1}
+.content>.full+.card:not(.full):has(+.full){grid-column:1/-1}   /* a card without a partner (e.g. no tablet) uses the whole row */
 .content #rcard:not(.theater) .pf-wrap{display:flex;justify-content:center;background:#07070a}
 .content #rcard:not(.theater) #pf{width:auto;max-width:100%;max-height:calc(100vh - 250px);min-height:420px;aspect-ratio:4/3;height:auto}
 .warn{background:#ffc23d14;border:1px solid #ffc23d44;color:#ffd77a;border-radius:12px;padding:10px 14px}
@@ -180,6 +181,7 @@ canvas.chart{width:100%;display:block}
 .conf.low{background:#ff4d6d22;color:#ff8097}.conf.mid{background:#ffc23d22;color:#ffd77a}.conf.high{background:#4ade8022;color:#86efac}
 @media (max-width:1100px){.tbl-page{grid-template-columns:1fr}.aimwrap{grid-template-columns:1fr}}
 .tlwrap{position:relative}
+.dg-chips{float:right;display:flex;gap:6px;margin:-2px 0 0 10px}.dgc{display:inline-flex;align-items:center;gap:6px;font:500 12px inherit;font-family:inherit;padding:3px 11px;border-radius:99px;border:1px solid var(--line);background:#ffffff08;color:var(--ink3);cursor:pointer;transition:all .15s}.dgc.on{color:var(--ink);background:#ffffff16;border-color:#ffffff3a}.dgc i{width:8px;height:8px;border-radius:50%;display:inline-block;opacity:.45}.dgc.on i{opacity:1}
 .phd{position:absolute;top:8px;bottom:20px;width:2px;background:#fff;box-shadow:0 0 8px var(--accent);pointer-events:none;left:0;border-radius:2px}
 .th-tl{display:none;margin-bottom:8px}
 .thbtns{display:flex;gap:6px}
@@ -820,6 +822,7 @@ body.lockmini .sidetog{display:none}
 </style>
 </head>
 <body>
+<script>window.UI_NOVA=(()=>{ try{ return localStorage.getItem("osr_ui")!=="classic"; }catch(_){ return true; } })(); if(UI_NOVA) document.body.classList.add("nx");</script>
 <div id="appbg"><i></i><i></i></div>
 <div class="app" id="app">
   <aside class="side">
@@ -846,7 +849,7 @@ body.lockmini .sidetog{display:none}
 </div>
 <div class="tip" id="tip"></div>
 <div class="cmdk" id="cmdk"><div class="box"><input id="cmdIn" autocomplete="off" spellcheck="false"><div class="res" id="cmdRes"></div><div class="ft" id="cmdFt"></div></div></div>
-<div class="thback" id="thBack"></div><div class="themer" id="themer"></div>
+<div class="themer" id="themer"></div>
 <div class="uptoast" id="uptoast"></div>
 <div class="updbar" id="updbar"></div>
 <div class="rjob" id="rjob"></div>
@@ -869,14 +872,13 @@ body.lockmini .sidetog{display:none}
       <div class="sh"><h3 data-i18n="secOv"></h3><p data-i18n="secOvD"></p></div>
       <div class="stiles" id="stiles"></div>
       <div class="sinfo" id="sinfo"></div>
-      <div class="sbtns"><button class="btn" id="btnReindex" data-i18n="reindex"></button><button class="btn" id="sTheme" data-i18n="cmdTheme"></button></div>
+      <div class="sbtns"><button class="btn" id="btnReindex" data-i18n="reindex"></button></div>
     </section>
     <section class="ssec" data-sec="gen">
       <div class="sh"><h3 data-i18n="secGen"></h3><p data-i18n="secGenD"></p></div>
       <div class="srow"><div class="sl"><b data-i18n="onNew"></b><small data-i18n="onNewD"></small></div><select id="s_popup"><option value="app" data-i18n="popApp"></option><option value="browser" data-i18n="popBrowser"></option><option value="off" data-i18n="popOff"></option></select></div>
       <label class="srow"><div class="sl"><b data-i18n="toFront"></b><small data-i18n="toFrontD"></small></div><span class="sw"><input type="checkbox" id="s_bring_to_front"><i></i></span></label>
       <div class="srow"><div class="sl"><b>Updates</b><small id="updInfo">–</small></div><button class="btn small" id="updCheck">Check now</button></div>
-      <div class="srow"><div class="sl"><b data-i18n="sDesign"></b><small data-i18n="sDesignD"></small></div><button class="btn small" id="sTheme2" data-i18n="cmdTheme"></button></div>
     </section>
     <section class="ssec" data-sec="osu">
       <div class="sh"><h3 data-i18n="secOsu"></h3><p data-i18n="secOsuD"></p></div>
@@ -961,6 +963,11 @@ body.lockmini .sidetog{display:none}
 <script src="/static/sessions.js"></script>
 <script src="/static/history.js"></script>
 <script src="/static/shell.js"></script>
+<script src="/static/nova.js"></script>
+<script src="/static/sound.js"></script>
+<script src="/static/cursor.js"></script>
+<script src="/static/frame.js"></script>
+<script src="/static/launch.js"></script>
 <script>
 /* ================================================================ i18n */
 const I18N = {
@@ -1017,6 +1024,7 @@ const I18N = {
   rwPlaced:"Replay placed in the Rewind folder – open Rewind if it isn't running.",
   errMode:"Detailed analysis is only available for osu!standard (this is {mode}).", errNoMap:"Beatmap not found – is the map in your Songs folder or installed in lazer?", rwGet:"Install Rewind", rwOpenLbl:"▶ Open in Rewind", rwMissing:"Rewind is not installed", rwNotTitle:"Rewind is not installed", rwNotText:"Rewind is a free replay analyzer (shows slider breaks, plays the music, etc.). Download the Windows installer (Rewind-Setup-….exe) and install it – osu!review finds Rewind automatically afterwards. Everything else works without Rewind too.", rwDownload:"Download Rewind", rwAfter:"The download page is open in your browser. After installing, osu!review detects Rewind by itself (the dot at the top left turns green).",
   errIndexing:"Your beatmaps are still being read (only happens on first start). The analysis appears here automatically once that's done.", reanalyze:"↻ Analyze again", reanalyzing:"Analyzing again…", mapHash:"Map hash", errFailed:"Analysis failed: {msg}",
+  dgDiff:"Difficulty", dgAim:"Aim", dgSpeed:"Speed", dgDiffT:"Show how hard the map is at every moment (strain graph)", dgSec:"difficulty",
   timeline:"Timeline", timelineHint:"Each dot = one hit, height = how early/late (middle = perfect). Red lines = misses. Click to jump there in the replay.",
   sliderHead:"Slider head", earlyLate:"↑ early · ↓ late", early:"early", late:"late",
   replay:"Replay", replayHint:"Space = play/pause · ←/→ = frame · N = next miss", play:"▶ Play", pause:"⏸ Pause", prevMiss:"⏮ Miss", nextMiss:"Miss ⏭",
@@ -1250,7 +1258,7 @@ function showUpdateToast(v){
 const IN_SHELL=new URLSearchParams(location.search).get("shell")==="1";
 async function poll(){
   try{
-    const e = await api("/api/events?since=" + (lastEvent ?? 0) + (IN_SHELL?"&shell=1":""));
+    const e = await api("/api/events?since=" + (lastEvent ?? 0) + (IN_SHELL?"&shell=1":""), {signal:AbortSignal.timeout(8000)});   // a request that was open while the app restarted would never come back
     if(OFFLINE){ OFFLINE=false; }
     if(!IN_SHELL&&e.shell&&e.shell.open&&!window._shellMoved){ window._shellMoved=true; saveState();
       document.body.innerHTML=`<div style="display:grid;place-items:center;height:100vh;font:16px Segoe UI,sans-serif;color:#ddd;background:#0e0e14;text-align:center;padding:20px">${T("shellMoved")}</div>`;
@@ -1270,7 +1278,7 @@ async function poll(){
       const latest = fresh[fresh.length-1].play;
       if(VIEW==="studio"){ VIEW="scores"; document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.view==="scores")); navIndicator(); }
       await loadList();
-      await select(latest); try{ shPlayCard(latest); }catch(_){}
+      if(LN.open()) LN.close(); await select(latest); try{ shPlayCard(latest); }catch(_){}
       document.title = "osu!review – " + T("newScore");
       setTimeout(()=>document.title="osu!review", 4000);
     }
@@ -1414,6 +1422,7 @@ function render(p){
       ${["nomap","indexing","failed"].includes(p.error.code)?`<button class="btn small" id="aRe">${T("reanalyze")}</button>`:""}</div>`:""}
     ${a?`
     <div class="card full">
+      <div class="dg-chips" id="dgChips"></div>
       <h3>${T("timeline")}</h3>
       <div class="hint">${T("timelineHint")}</div>
       <div class="tlwrap"><canvas class="chart" id="tl" height="190"></canvas><div class="phd" id="phd1"></div></div>
@@ -1483,12 +1492,12 @@ function render(p){
   $("#aOsu").onclick = () => api(`/api/open/${p.id}/osu`, {method:"POST"});
   $("#aFolder").onclick = () => api(`/api/open/${p.id}/folder`, {method:"POST"});
   $("#aDel").onclick = () => delScore(p.id);
-  if(a){ drawTimeline(p); drawHist(p); insights(p); try{ deepInsights(p); }catch(e){ console.error(e); } setupViewer(p); fillSkinSelect(); setupAim(p); setupTabStats(p); try{ setupMapCmp(p); }catch(e){ console.error(e); } try{ setupKeyCheck(p); }catch(e){ console.error(e); } try{ if(window.ktReplaySetup) ktReplaySetup(p); }catch(e){ console.error(e); } try{ setupPatterns(p); }catch(e){ console.error(e); } try{ setupRails(p); if(setupRails.layout) setupRails.layout(); }catch(e){ console.error(e); }
+  if(a){ drawTimeline(p); dgChips(p); dgEnsure(p).then(ok=>{ if(ok&&cur&&cur.id===p.id){ drawTimeline(p); drawTimeline(p,"tl2"); } }).catch(e=>clientLog("strains",e)); drawHist(p); insights(p); try{ deepInsights(p); }catch(e){ console.error(e); } setupViewer(p); fillSkinSelect(); setupAim(p); setupTabStats(p); try{ setupMapCmp(p); }catch(e){ console.error(e); } try{ setupKeyCheck(p); }catch(e){ console.error(e); } try{ if(window.ktReplaySetup) ktReplaySetup(p); }catch(e){ console.error(e); } try{ setupPatterns(p); }catch(e){ console.error(e); } try{ setupRails(p); if(setupRails.layout) setupRails.layout(); }catch(e){ console.error(e); }
     computePP(p).then(res=>{ if(cur&&cur.id===p.id){ showPP(p,res); deepPP(p,res); if(VW.setGrad) VW.setGrad(res&&res.grad); const it=document.querySelector(`.item[data-id="${p.id}"]`); if(it&&res&&!it.dataset.pp){ it.dataset.pp=1; loadList(); } } })
       .catch(e=>{ const n=$("#ppN"); if(n) n.innerHTML=`<small>–</small>`; }); }
 }
 
-function hiDPI(cv){ const r0=cv.getBoundingClientRect(), r={width:cv.clientWidth||r0.width}; const d=devicePixelRatio||1; cv._cssW=Math.round(r.width); if(window._chartRO&&!cv._ro){ cv._ro=1; try{ window._chartRO.observe(cv); }catch(_){} } cv.width=r.width*d; cv.height=cv.getAttribute("height")*d; cv.style.height=cv.getAttribute("height")+"px"; const g=cv.getContext("2d"); g.setTransform(d,0,0,d,0,0); return [g,r.width,+cv.getAttribute("height")]; }
+function hiDPI(cv){ const r0=cv.getBoundingClientRect(), r={width:cv.clientWidth||r0.width}; const d=devicePixelRatio||1; cv._cssW=Math.round(r.width); if(window._chartRO&&!cv._ro){ cv._ro=1; try{ window._chartRO.observe(cv); }catch(_){} } cv.width=r.width*d; const at=+cv.getAttribute("height"), H=at===cv._setH?cv._cssH:at; cv._cssH=H; cv.height=H*d; cv._setH=cv.height; cv.style.height=H+"px"; const g=cv.getContext("2d"); g.setTransform(d,0,0,d,0,0); return [g,r.width,H]; }
 
 function shape(g,x,y,kind,col,sz=3.5){
   g.fillStyle=col; g.strokeStyle=col; g.lineWidth=2; g.beginPath();
@@ -1502,12 +1511,92 @@ function shape(g,x,y,kind,col,sz=3.5){
 /* timeline: hit error over time */
 // one time range for everything that is drawn along the replay (timeline, seek bar, stream/jump charts)
 function playLen(p){ const F=p.frames||[]; return Math.max((p.beatmap&&p.beatmap.length)||1, F.length?F[F.length-1][0]:0); }
+/* ---------------- difficulty (strain) graph above the timelines - from rosu-pp, once per map + mods */
+const DG={cache:{}, bg:{}, on:true, aim:true, speed:true};
+try{ Object.assign(DG, JSON.parse(localStorage.getItem("osr_dg")||"{}"), {cache:{}, bg:{}}); }catch(_){}
+function dgSave(){ try{ localStorage.setItem("osr_dg", JSON.stringify({on:DG.on, aim:DG.aim, speed:DG.speed})); }catch(_){} }
+async function dgEnsure(p){
+  if(DG.cache[p.id]) return true;
+  const r=p.replay, a=p.analysis; if(!p.beatmap||!a||r.mode!==0) return false;
+  const m=await rosu();
+  const text=await (await fetch(`/api/osu/${p.id}`)).text();
+  const map=new m.Beatmap(text);
+  try{
+    const args={mods:r.mods, lazer:!!r.is_lazer};
+    const st=new m.Difficulty(args).strains(map);
+    const ba=new m.BeatmapAttributesBuilder({map, ...args}).build();
+    let stars=null; try{ const d=new m.Difficulty(args).calculate(map); stars=d.stars; d.free&&d.free(); }catch(_){}
+    const rate=ba.clockRate||a.rate||1, sec=st.sectionLength||400;
+    const aim=Array.from(st.aim||[]), spd=Array.from(st.speed||[]);
+    if(!aim.length) return false;
+    // rosu-pp: section i ends at ceil(second object / 400) * 400 + i * 400 (in clock-rate time)
+    const ts=a.objects.map(o=>o.t).filter(t=>t!=null).sort((x,y)=>x-y), t2=(ts[1]??ts[0]??0)/rate, e0=Math.ceil(t2/sec)*sec;
+    const sm=v=>v.map((x,i)=>(v[i-1]??x)*.25+x*.5+(v[i+1]??x)*.25), A=sm(aim), S=sm(spd), mx=Math.max(1e-9,...A,...S);
+    DG.cache[p.id]={t:A.map((_,i)=>(e0+i*sec-sec/2)*rate), aim:A.map(x=>x/mx), speed:S.map(x=>x/mx), sec:sec*rate,
+      stats:{sr:stars, cs:ba.cs, ar:ba.ar, od:ba.od, hp:ba.hp}};
+    try{ st.free&&st.free(); ba.free&&ba.free(); }catch(_){}
+    return true;
+  } finally { try{ map.free(); }catch(_){} }
+}
+function dgAt(SD,t){ const i=Math.round((t-SD.t[0])/SD.sec); if(i<0||i>=SD.t.length) return null; return {aim:SD.aim[i], speed:SD.speed[i]}; }
+function dgChips(p){
+  const el=$("#dgChips"); if(!el) return;
+  const ch=(k,lab,col)=>`<button class="dgc ${DG[k]?"on":""}" data-k="${k}" ${k==="on"?`title="${T("dgDiffT")}"`:""}>${col?`<i style="background:${col}"></i>`:""}${lab}</button>`;
+  el.innerHTML=ch("on",T("dgDiff"))+(DG.on?ch("aim",T("dgAim"),C.accent)+ch("speed",T("dgSpeed"),"#b07cff"):"");
+  el.querySelectorAll(".dgc").forEach(b=>b.onclick=()=>{ const k=b.dataset.k; DG[k]=!DG[k]; if(!DG.aim&&!DG.speed){ DG.aim=DG.speed=true; if(k!=="on") DG.on=false; } dgSave(); dgChips(p);
+    if(DG.on&&!DG.cache[p.id]) dgEnsure(p).then(()=>{ drawTimeline(p); drawTimeline(p,"tl2"); }).catch(()=>{});
+    drawTimeline(p); drawTimeline(p,"tl2"); });
+}
+function dgRGBA(hex,a){ const h=String(hex||"#ff66ab").replace("#",""); const n=parseInt(h.length===3?h.split("").map(c=>c+c).join(""):h.slice(0,6),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+function dgDraw(g,p,SD,X,x0,y0,w,h,compact){
+  g.save(); g.beginPath(); g.roundRect?g.roundRect(x0,y0,w,h,8):g.rect(x0,y0,w,h); g.clip();
+  g.fillStyle="#0e0a12"; g.fillRect(x0,y0,w,h);
+  const im=DG.bg[p.id];
+  if(im===undefined&&p.beatmap&&p.beatmap.has_bg!==false){ DG.bg[p.id]=null; const i=new Image(); i.onload=()=>{ DG.bg[p.id]=i; if(cur&&cur.id===p.id){ drawTimeline(p); drawTimeline(p,"tl2"); } }; i.src=`/api/bg/${p.id}`; }
+  if(im&&im.width){ const k=Math.max(w/im.width,h/im.height), iw=im.width*k, ih=im.height*k;
+    g.filter="blur(6px)"; g.drawImage(im,x0+(w-iw)/2,y0+(h-ih)/2,iw,ih); g.filter="none"; }
+  g.fillStyle=compact?"rgba(14,10,18,.82)":"rgba(14,10,18,.7)"; g.fillRect(x0,y0,w,h);
+  const top=y0+(compact?20:24), base=y0+h-3, Yv=v=>base-v*(base-top);
+  g.strokeStyle="rgba(255,255,255,.08)"; g.lineWidth=1;
+  [.5,1].forEach(v=>{ g.beginPath(); g.moveTo(x0,Yv(v)); g.lineTo(x0+w,Yv(v)); g.stroke(); });
+  g.strokeStyle="rgba(255,77,109,.3)"; g.lineWidth=1;
+  p.analysis.objects.forEach(o=>{ if(o.res==="miss"){ g.beginPath(); g.moveTo(X(o.t),y0); g.lineTo(X(o.t),base); g.stroke(); } });
+  const curve=(arr,col,fa)=>{ g.beginPath(); g.moveTo(X(SD.t[0]),base); SD.t.forEach((t,i)=>g.lineTo(X(t),Yv(arr[i]))); g.lineTo(X(SD.t[SD.t.length-1]),base); g.closePath();
+    const gr=g.createLinearGradient(0,top,0,base); gr.addColorStop(0,dgRGBA(col,fa)); gr.addColorStop(1,dgRGBA(col,fa*.35)); g.fillStyle=gr; g.fill();
+    g.beginPath(); SD.t.forEach((t,i)=>{ const x=X(t), y=Yv(arr[i]); i?g.lineTo(x,y):g.moveTo(x,y); }); g.strokeStyle=dgRGBA(col,.95); g.lineWidth=1.4; g.lineJoin="round"; g.stroke(); };
+  if(DG.speed) curve(SD.speed,"#b07cff",.32);
+  if(DG.aim) curve(SD.aim,C.accent,.5);
+  g.font="10px Segoe UI, sans-serif"; g.fillStyle="rgba(255,255,255,.55)"; g.textAlign="left";
+  [[1,"1.0"],[.5,"0.5"]].forEach(([v,s])=>g.fillText(s,x0+5,Yv(v)+11));
+  const b=p.beatmap||{}, st=SD.stats, f1=v=>v==null?"–":(Math.round(v*100)/100).toString();
+  const rows=[["SR",st.sr!=null?st.sr.toFixed(2):"–"],["CS",f1(st.cs)],["AR",f1(st.ar)],["OD",f1(st.od)],["HP",f1(st.hp)]];
+  if(!compact){
+    g.textAlign="center"; g.font="600 12px Segoe UI, sans-serif"; g.fillStyle="rgba(255,255,255,.92)";
+    const ttl=`${b.artist||""} – ${b.title||""}`; g.fillText(ttl.length>90?ttl.slice(0,88)+"…":ttl,x0+w/2,y0+14);
+    const gr=g.createLinearGradient(x0+w-120,0,x0+w,0); gr.addColorStop(0,"rgba(12,9,16,0)"); gr.addColorStop(.45,"rgba(12,9,16,.85)"); gr.addColorStop(1,"rgba(12,9,16,.92)");
+    g.fillStyle=gr; g.fillRect(x0+w-120,y0,120,h);
+    const y1=y0+(h-rows.length*14)/2+11;
+    rows.forEach(([k,v],i)=>{ g.textAlign="left"; g.font="10px Segoe UI, sans-serif"; g.fillStyle="rgba(255,255,255,.6)"; g.fillText(k,x0+w-62,y1+i*14);
+      g.font="700 11px Segoe UI, sans-serif"; g.fillStyle="#fff"; g.textAlign="right"; g.fillText(v,x0+w-10,y1+i*14); });
+  } else {
+    g.textAlign="right"; let x=x0+w-8;
+    for(const [k,v] of rows.slice().reverse()){ g.font="700 11px Segoe UI, sans-serif"; g.fillStyle="#fff"; g.fillText(v,x,y0+14); x-=g.measureText(v).width+4;
+      g.font="10px Segoe UI, sans-serif"; g.fillStyle="rgba(255,255,255,.6)"; g.fillText(k,x,y0+14); x-=g.measureText(k).width+12; }
+  }
+  g.restore();
+}
 function drawTimeline(p,id="tl"){
-  const cv=$("#"+id); if(!cv||!cv.getBoundingClientRect().width) return; const [g,W,H]=hiDPI(cv);
+  const cv=$("#"+id); if(!cv||!cv.getBoundingClientRect().width) return;
+  if(!cv.dataset.h0) cv.dataset.h0=cv.getAttribute("height");
+  const SD=DG.on?DG.cache[p.id]:null, DH=SD?(id==="tl"?100:56):0, DGAP=DH?10:0;
+  cv.setAttribute("height", +cv.dataset.h0+DH+DGAP);
+  const [g,W,H]=hiDPI(cv);
   const a=p.analysis, w=a.windows, objs=a.objects, len=playLen(p);
-  const L=40,R=10,T_=10,B=22, pw=W-L-R, ph=H-T_-B;
-  cv._geo={L,pw,len,T_,ph};
-  const X=t=>L+t/len*pw, Y=e=>T_+ph/2+Math.max(-1,Math.min(1,e/w.w50))*ph/2;
+  const L=40,R=10,T_=10+DH+DGAP,B=22, pw=W-L-R, ph=H-T_-B;
+  cv._geo={L,pw,len,T_,ph,top:DH?4:T_};
+  const X=t=>L+t/len*pw;
+  if(SD) dgDraw(g,p,SD,X,L,4,pw,DH,id!=="tl");
+  const Y=e=>T_+ph/2+Math.max(-1,Math.min(1,e/w.w50))*ph/2;
   [[w.w50,"#ffc23d10"],[w.w100,"#8fdc4a12"],[w.w300,"#5cc8ff14"]].forEach(([v,c])=>{g.fillStyle=c; g.fillRect(L,Y(-v),pw,Y(v)-Y(-v));});
   g.strokeStyle="#ffffff26"; g.lineWidth=1; g.beginPath(); g.moveTo(L,Y(0)); g.lineTo(L+pw,Y(0)); g.stroke();
   g.fillStyle="#7c7c8a"; g.font="11px Segoe UI, sans-serif"; g.textAlign="right";
@@ -1521,7 +1610,10 @@ function drawTimeline(p,id="tl"){
   objs.forEach(o=>{ if(o.sb&&o.res!=="miss"){ g.strokeStyle="#ffc23d66"; g.lineWidth=1.5; g.beginPath(); g.moveTo(X(o.t),T_); g.lineTo(X(o.t),T_+ph); g.stroke(); }});
   objs.forEach(o=>{ if(o.res==="miss") shape(g,X(o.t),T_+8,"miss",C.miss,4); });
   const tip=$("#tip");
-  cv.onmousemove=e=>{ const rx=e.offsetX; let best=null,bd=1e9;
+  cv.onmousemove=e=>{ const rx=e.offsetX;
+    if(SD&&e.offsetY<T_-DGAP/2){ const t=(rx-L)/pw*len, v=dgAt(SD,t); if(v){ tip.style.display="block"; tip.style.left=e.clientX+12+"px"; tip.style.top=e.clientY+12+"px";
+      tip.innerHTML=`<b>${fmtT(Math.max(0,t))}</b> · ${T("dgSec")} · <span style="color:${C.accent}">${T("dgAim")} ${Math.round(v.aim*100)}%</span> · <span style="color:#b07cff">${T("dgSpeed")} ${Math.round(v.speed*100)}%</span>`; return; } }
+    let best=null,bd=1e9;
     objs.forEach(o=>{ if(!o.res||o.res==="spin"||o.res==="unplayed") return; const d=Math.abs(X(o.t)-rx); if(d<bd){bd=d;best=o;} });
     if(best&&bd<8){ tip.style.display="block"; tip.style.left=e.clientX+12+"px"; tip.style.top=e.clientY+12+"px";
       tip.innerHTML=`<b>${fmtT(best.t)}</b> · #${best.i+1} · ${best.res==="miss"?T("miss"):(best.kind==="slider"?"Slider ":"")+best.res}${best.sb&&best.res!=="miss"?" · "+T("sbTag"):""}${best.err!=null?` · ${best.err>0?"+":""}${best.err}ms ${best.err<0?T("early"):T("late")}`:""}`; }
@@ -1531,7 +1623,7 @@ function drawTimeline(p,id="tl"){
 }
 function updatePlayheads(t){
   for(const [cid,hid] of [["tl","phd1"],["tl2","phd2"]]){ const cv=$("#"+cid), h=$("#"+hid); if(!cv||!h||!cv._geo) continue;
-    const g=cv._geo; h.style.top=g.T_+"px"; h.style.height=g.ph+"px"; h.style.transform=`translateX(${g.L+Math.max(0,Math.min(1,t/g.len))*g.pw-1}px)`; }
+    const g=cv._geo; h.style.top=(g.top??g.T_)+"px"; h.style.height=(g.ph+g.T_-(g.top??g.T_))+"px"; h.style.transform=`translateX(${g.L+Math.max(0,Math.min(1,t/g.len))*g.pw-1}px)`; }
 }
 
 function drawHist(p){
@@ -1914,11 +2006,15 @@ function setupViewer(p){
   VW.fx=null; VW.fy=null;
 
   const sc=$("#scrub");
-  function drawScrub(){ const [sg,W]=hiDPI(sc); sg.fillStyle="#23232b"; sg.beginPath(); sg.roundRect?sg.roundRect(0,12,W,10,5):sg.rect(0,12,W,10); sg.fill();
+  function drawScrub(){ if(VW.stage){ const d=devicePixelRatio||1, W=sc.clientWidth, w0=Math.round(W*d), h0=Math.round(34*d), sg=sc.getContext("2d"); if(sc.width!==w0) sc.width=w0; if(sc.height!==h0) sc.height=h0; sg.setTransform(d,0,0,d,0,0); sg.clearRect(0,0,W,34); const x=8+(W-16)*Math.max(0,Math.min(1,VW.t/len)), bar=(w,c)=>{ sg.fillStyle=c; sg.beginPath(); sg.roundRect(8,14,Math.max(6,w),6,3); sg.fill(); };
+      bar(W-16,"#ffffff24"); const gd=sg.createLinearGradient(8,0,Math.max(20,x),0); gd.addColorStop(0,UI.ac); gd.addColorStop(1,getComputedStyle(document.documentElement).getPropertyValue("--accent-l").trim()||UI.ac); bar(x-8,gd);
+      sg.shadowColor=UI.ac; sg.shadowBlur=12; sg.fillStyle="#fff"; sg.beginPath(); sg.arc(x,17,7,0,7); sg.fill(); sg.shadowBlur=0;
+      const lb=$("#scT"), f=ms=>{ const s=Math.max(0,Math.floor(ms/1000)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }; if(lb){ const v=f(VW.t)+" / "+f(len); if(lb.textContent!==v) lb.textContent=v; } return; }
+    const [sg,W]=hiDPI(sc); sg.fillStyle="#23232b"; sg.beginPath(); sg.roundRect?sg.roundRect(0,12,W,10,5):sg.rect(0,12,W,10); sg.fill();
     sg.fillStyle=UI.ac; sg.beginPath(); sg.roundRect?sg.roundRect(0,12,W*VW.t/len,10,5):sg.rect(0,12,W*VW.t/len,10); sg.fill();
     objs.forEach(o=>{ if(o.r.res==="miss"){ sg.fillStyle=C.miss; sg.fillRect(W*o.t/len-1,4,2,26);} else if(o.r.res==="50"||o.r.res==="100"){ sg.fillStyle=C[o.r.res]; sg.fillRect(W*o.t/len-0.5,24,1.5,8);} });
     sg.fillStyle="#fff"; sg.beginPath(); sg.arc(W*VW.t/len,17,6,0,7); sg.fill(); }
-  let drag=false; const sk0=null; const sk=e=>{ const r=sc.getBoundingClientRect(); VW.seek((e.clientX-r.left)/r.width*len); };
+  let drag=false; const sk0=null; const sk=e=>{ const r=sc.getBoundingClientRect(), m=VW.stage?8:0; VW.seek(Math.max(0,Math.min(1,(e.clientX-r.left-m)/(r.width-2*m)))*len); };
   sc.onmousedown=e=>{drag=true;sk(e);}; window.onmousemove=e=>{ if(drag) sk(e); }; window.onmouseup=()=>drag=false;
 
   // ---- skinned helpers
@@ -4330,8 +4426,8 @@ function renderThemer(){
       const clean={}; for(const k in TH_DEF) if(k in o&&typeof o[k]===typeof TH_DEF[k]) clean[k]=o[k];
       TH={...TH_DEF,...clean}; applyTheme(); saveTheme(); renderThemer(); $("#thMsg").textContent=T("thImported"); }catch(_){ $("#thMsg").textContent=T("thBad"); } };
 }
-function openThemer(){ renderThemer(); $("#themer").classList.add("open"); $("#thBack").classList.add("open"); $("#thBack").onclick=closeThemer; closeCmd(); }
-function closeThemer(){ $("#themer").classList.remove("open"); $("#thBack").classList.remove("open"); }
+function openThemer(){ openSettings("look"); }
+function closeThemer(){ closeSettings(); }
 function toggleSide(){ TH.side=TH.side==="mini"?"full":"mini"; applyTheme(); saveTheme(); if($("#themer").classList.contains("open")) renderThemer(); }
 
 /* ---- command bar (Ctrl+K) */
@@ -4400,7 +4496,7 @@ applyTheme();
 /* ================================================================ settings / misc */
 /* ---- settings dialog */
 const SDOT={osu:["stable","songs","lazer","skins"],pp:["tosu"],tab:["otd"],rw:["rewind_folder","rewind_exe"]};
-function fillSettings(s){
+function fillSettings(s,quiet){
   const P=s.paths, cfg=s.cfg, D=$("#modal");
   { const m=s.tosu_mgr, el=$("#tosuMgr"); if(el) el.textContent=!m?"":m.state==="running"?T("tmRun",{v:m.version||""}):m.state==="external"?T("tmExt"):m.state==="downloading"?T("tmDl"):m.state==="error"?T("tmErr",{e:m.error||""}):m.state==="disabled"?"":T("tmOff"); }
   D.querySelectorAll("[data-st]").forEach(b=>{ const ok=!!P[b.dataset.st]; b.className="badge "+(ok?"ok":"bad"); b.textContent=ok?T("stFound"):(b.dataset.st==="tosu"?T("stNotRunning"):T("stMissing")); });
@@ -4416,27 +4512,15 @@ function fillSettings(s){
   api("/api/lazercalc/status").then(z=>{ const b=$("#lzState"); if(!b) return; const ok=z.state==="ready"||z.state==="updating";
     b.className="badge "+(ok?"ok":z.state==="downloading"?"":"bad"); b.textContent=ok?`ready · ${z.version||""}`:z.state==="downloading"?"downloading …":z.state==="unsupported"?"not available on this system":(/URLError|timed out|getaddrinfo|Name or service/.test(z.error||"")?"download failed – retrying later":"error"+(z.error?": "+z.error.slice(0,60):""));
     D.querySelector('[data-fl="lazer"]').classList.toggle("on",ok); }).catch(()=>{});
-  $("#sDirty").textContent=""; setSec("ov");
 }
-function setSec(k){ const D=$("#modal"); D.querySelectorAll(".snav [data-sec]").forEach(b=>b.classList.toggle("on",b.dataset.sec===k)); D.querySelectorAll(".ssec").forEach(x=>{ const on=x.dataset.sec===k; if(on&&!x.classList.contains("on")){ x.classList.remove("in"); void x.offsetWidth; x.classList.add("in"); } x.classList.toggle("on",on); }); }
-$("#modal").querySelectorAll(".snav [data-sec]").forEach(b=>b.onclick=()=>setSec(b.dataset.sec));
-$("#modal").addEventListener("input",()=>$("#sDirty").textContent=T("stDirty")); $("#modal").addEventListener("change",()=>$("#sDirty").textContent=T("stDirty"));
 let _mdDown=null; $("#modal").addEventListener("mousedown",e=>_mdDown=e.target);
 $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal"&&_mdDown===e.target) $("#modal").classList.remove("open"); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#modal").classList.contains("open")) $("#modal").classList.remove("open"); });
-$("#sTheme").onclick=$("#sTheme2").onclick=()=>{ $("#modal").classList.remove("open"); openThemer(); };
-
 const FIELDS=["tosu_url","osu_client_id","osu_client_secret","stable_path","songs_path","lazer_path","skins_path","otd_path","screen_w","screen_h","watch_stable","watch_lazer","popup","bring_to_front","rewind_handoff","rewind_folder","rewind_exe","auto_save_fail","tosu_auto","key_check"];
-$("#btnSettings").onclick=async()=>{ const s=await loadStatus(); FIELDS.forEach(f=>{ const el=$("#s_"+f); if(el.type==="checkbox") el.checked=!!s.cfg[f]; else el.value=s.cfg[f]??""; });
-  fillSettings(s);
-  $("#modal").classList.add("open"); };
-$("#btnClose").onclick=()=>$("#modal").classList.remove("open");
+$("#btnSettings").onclick=()=>openSettings();
 $("#btnApiTest").onclick=async()=>{ const r=$("#apiRes"); r.textContent="…";
   const j=await api("/api/osuapi/test",{method:"POST",body:JSON.stringify({id:$("#s_osu_client_id").value.trim(),secret:$("#s_osu_client_secret").value.trim()})}).catch(e=>({ok:false,error:String(e)}));
   r.innerHTML=j.ok?`<span style="color:#86efac">✓ ${T("apiOk")}</span>`:`<span style="color:#ff8097">✕ ${esc(j.error||"")}</span>`; };
-$("#btnSave").onclick=async()=>{ const o={}; FIELDS.forEach(f=>{ const el=$("#s_"+f); o[f]=el.type==="checkbox"?el.checked:el.value.trim(); }); 
-  await api("/api/settings",{method:"POST",body:JSON.stringify(o)}); $("#modal").classList.remove("open");
-  SKIN.list=[]; applyStatic(); await loadList(); loadStatus(); if(cur) render(cur); };
 $("#btnReindex").onclick=()=>{ api("/api/reindex",{method:"POST"}); toast(T("reindexing")); };
 $("#btnQuit").onclick=async()=>{ if(confirm(T("quitConfirm"))){ await api("/api/quit",{method:"POST"}); document.body.innerHTML=`<div class="empty"><div>${T("quitDone")}</div></div>`; } };
 const drop=$("#drop");
@@ -4455,12 +4539,18 @@ function studioEmpty(){ $("#empty").style.display="none"; const V=$("#view"); V.
 window.addEventListener("resize",()=>{ if(VIEW==="tablet"&&TREP){ drawTablet(TREP); return; } if(VIEW==="scores"&&cur&&cur.analysis&&$("#hist")){ drawTimeline(cur); drawTimeline(cur,"tl2"); drawHist(cur); drawAim(cur); updatePlayheads(VW.t); } else if(VW.redraw&&(VIEW==="scores"||VIEW==="studio")&&document.getElementById("pf")) VW.redraw(); });
 
 shBuildSide();
+</script>
+<script src="/static/settings.js"></script>
+<script>
 (async()=>{ const s=await loadStatus();
-  if(s.cfg.ui_home&&Object.keys(s.cfg.ui_home).length&&!localStorage.getItem("osr_home")){ try{ localStorage.setItem("osr_home",JSON.stringify(s.cfg.ui_home)); HL=s.cfg.ui_home; }catch(_){} }
+  if(s.cfg.ui_home&&Object.keys(s.cfg.ui_home).length&&!UI_NOVA&&!localStorage.getItem("osr_home")){ try{ localStorage.setItem("osr_home",JSON.stringify(s.cfg.ui_home)); HL=s.cfg.ui_home; }catch(_){} }
   if(Array.isArray(s.cfg.ui_themelib)&&s.cfg.ui_themelib.length&&!thLib().length){ try{ localStorage.setItem("osr_thlib",JSON.stringify(s.cfg.ui_themelib)); }catch(_){} }
   if(s.cfg.ui_theme&&Object.keys(s.cfg.ui_theme).length){ TH={...TH_DEF,...s.cfg.ui_theme}; applyTheme(); try{ localStorage.setItem("osr_theme",JSON.stringify(TH)); }catch(_){} } applyStatic(); setTimeout(navIndicator,50); await loadStatus();
   if(s.cfg.skin){ const sk=await api("/api/skins"); SKIN.list=sk.skins; if(sk.skins.includes(s.cfg.skin)) await loadSkin(s.cfg.skin); }
-  await loadList(); const h=location.hash.slice(1);
+  if(s.cfg.ui_home_nx&&Object.keys(s.cfg.ui_home_nx).length&&UI_NOVA&&!localStorage.getItem("osr_home_nx")){ try{ localStorage.setItem("osr_home_nx",JSON.stringify(s.cfg.ui_home_nx)); HL=s.cfg.ui_home_nx; }catch(_){} }
+  try{ if(!localStorage.getItem("osr_start")&&s.cfg.ui_start===false) localStorage.setItem("osr_start","off");      // same choices after the browser data was cleared
+    if(!localStorage.getItem("osr_ui")){ localStorage.setItem("osr_ui",s.cfg.ui_mode==="classic"?"classic":"nova"); if(s.cfg.ui_mode==="classic"&&UI_NOVA){ sessionStorage.removeItem("osr_started"); location.reload(); return; } } }catch(_){}
+  await loadList(); if(UI_NOVA) novaBuild(); SND.ready(s.cfg,APL()); CUR.ready(s.cfg);
   let st=null; try{ st=JSON.parse(sessionStorage.getItem("osr_state")||"null"); sessionStorage.removeItem("osr_state"); }catch(_){}
   if(st&&!(Date.now()-(st.ts||0)<20000)) st=null;
   const fresh=location.hash.startsWith("#new=")?location.hash.slice(5):null;   // window was opened for a new score
@@ -4468,13 +4558,14 @@ shBuildSide();
   if(st&&["tablet","keyboard","suggest","session","progress","home","list","profile","overlay"].includes(st.view)){ showView(st.view); }
   else if(st&&st.id&&plays.find(p=>p.id===st.id)){ await select(st.id); if(cur&&cur.analysis){ VW.seek(st.t); if(st.mode&&st.mode!=="win") VW.setTheater(st.mode); if(st.playing) VW.play(); $("#main").scrollTop=st.scroll||0; } }
   else if(fresh&&plays.find(p=>p.id===fresh)){ VIEW="scores"; select(fresh); }
-  else showView("home");
+  else { await LN.ready(s); if(!LN.on||LN.open()) showView("home"); }
+  try{ const o=sessionStorage.getItem("osr_set"); if(o){ sessionStorage.removeItem("osr_set"); setTimeout(()=>openSettings(o),350); } }catch(_){}
   if(st){ try{ const v=await api("/api/events?since=0"); if(v.version&&v.version.version!==st.ver) showUpdateToast(v.version); }catch(_){} }
   poll(); pollRender(); setInterval(loadStatus,10000); setInterval(()=>{ if(!document.hidden) loadList(); },60000); })();
 </script>
 <script>
 /* a script can miss its first load while the app restarts after an update - then reload once */
-addEventListener("load",()=>{ const ok=["shBuildSide","renderSuggest","renderSession","renderKeyboard","renderProgress"].every(f=>typeof window[f]==="function");
+addEventListener("load",()=>{ const ok=["shBuildSide","renderSuggest","renderSession","renderKeyboard","renderProgress","openSettings","SND","CUR","LN","novaBuild"].every(f=>window[f]);
   try{ const n=+(sessionStorage.getItem("osr_reload")||0); if(!ok&&n<4){ sessionStorage.setItem("osr_reload",String(n+1)); setTimeout(()=>location.reload(),1200*(n+1)); } else if(ok) sessionStorage.removeItem("osr_reload"); }catch(_){} });
 </script>
 </body>

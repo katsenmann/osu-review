@@ -1,5 +1,33 @@
 # Changelog
 
+## v1.1.0 – new look, start screen and music
+
+Already have osu!review? Click **Update now** in the app – your scores and settings stay. Close and reopen the window once afterwards to get the new title bar.
+
+### New
+- **New interface** – a dock at the bottom instead of the sidebar, a cleaner Home with your latest play in front, and every page redrawn in the same style. It's the new default. Prefer the old one? **Settings → Interface → Classic**, and your scores, colours and settings stay the same.
+- **Start screen** – osu!review now opens with its logo and a small menu, like osu! does. The ring around the logo moves to your music. It's skipped when the window opens for a new score, and you can turn it off.
+- **Esc goes back** – one step at a time, like in osu!: open panel → page → Home → start screen. A click on the logo also takes you back.
+- **Music player** – the songs of your maps, in the top bar. Music keeps playing while you switch pages, and pauses by itself while you play a map or watch a replay. Volume like in osu!: **mouse wheel** on the start screen, **Alt + mouse wheel** anywhere else. It never starts by itself unless you turn that on.
+- **Interface sounds** – for hovering, clicking, switches and sliders. Use osu!review's own sounds, the ones from your osu! skin, or none.
+- **Skin cursor** – use the cursor of your osu! skin inside the app, any skin and any size (Settings → Interface).
+- **Settings slide in from the left** – everything in one place, with search. Changes are saved right away, no save button.
+- **Difficulty graph** – the timeline of a score can show how hard each part of the map is, for aim and speed.
+- **Window without the grey title bar** – your background runs up to the top edge. It stays a normal Windows window, and you can switch this off in Settings → Interface.
+
+### Better
+- **Studio** – tidier layout: preview on the left, options in tabs on the right, and a seek bar without miss markers.
+- **Overlay** – the preview now shows a real song select with your own maps.
+- Home remembers its own card layout for each interface.
+
+### Fixed
+- Big View stayed empty and the replay kept growing on displays scaled above 100 %.
+- The window could keep showing an old page after an update or a lost connection.
+- Parts of the page sometimes failed to load at startup when many requests came in at once.
+- Settings are saved safely even with many quick changes. If the settings file is ever damaged, the last good copy is used instead of starting from zero.
+- A score without a tablet card left half of the row empty.
+- **Security:** a prepared overlay design could run code in the overlay preview. Designs are now checked, and the preview only accepts messages from osu!review itself.
+
 ## v1.0.0 – first full release
 
 Everything since v1.0.0-beta.5. Update from the app with **Update now**, or download the setup below – your scores and settings stay.

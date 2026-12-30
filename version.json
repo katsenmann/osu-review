@@ -1,15 +1,15 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "changes": {
     "en": [
-      "Progress: import all your old replays and see accuracy, UR, misses, aim and pp over months and years. Every old play opens like a normal score.",
-      "Missing maps: download every map you have replays of straight into your Songs folder, or export them as a collection for osu!Collector.",
-      "Map Suggestions, Session Review and Map History – what to play next, how your session went and all your scores on one map.",
-      "Your plays on this map: every score you set on a map side by side, right next to the Tablet card.",
-      "Home is yours: turn cards on or off, drag them anywhere, resize them, pick your Quick Overview numbers.",
-      "Keyboard page: per-key stats and much more exact actuation point / rapid trigger for analog keyboards.",
-      "Faster video renders: burning the HUD in takes a fraction of the time and much less RAM.",
-      "Fixes: correct play times, replays saved right after an update are no longer missed, no more 0pp from tosu, safer reload after updates."
+      "New look: a cleaner interface with a dock at the bottom and more room for your plays. The old one is still there: Settings → Interface → Classic.",
+      "Start screen like in osu!: the logo moves to your music, with quick access to your latest play. Esc always goes one step back.",
+      "Music player: the songs of your maps keep playing while you browse and pause by themselves when you play or watch a replay. Mouse wheel or Alt + wheel sets the volume.",
+      "Interface sounds, made for osu!review or taken from your own osu! skin – or off.",
+      "Use the cursor of your osu! skin in the app, with its own size.",
+      "Settings slide in from the left, with search. Every change is saved and shown right away.",
+      "Reworked Studio and Overlay pages, difficulty graph in the timeline, and a window without the grey title bar.",
+      "Fixes: Big View on scaled displays, a window that could hang after an update, safer saving of settings and a security fix in the overlay preview."
     ]
   }
 }

@@ -65,12 +65,12 @@ h1{font-size:clamp(44px,7.4vw,88px);line-height:1;letter-spacing:-.045em;margin:
 .win .bar{height:34px;display:flex;align-items:center;gap:7px;padding:0 14px;background:#100d15;border-bottom:1px solid var(--line)}
 .win .bar i{width:11px;height:11px;border-radius:50%;background:#ffffff1c}
 .win .bar span{margin-left:10px;font-size:12px;color:var(--ink3)}
-.win img{display:block;width:100%}
+.win img{display:block;width:100%;height:auto}
 .chip{position:absolute;z-index:2;display:flex;align-items:center;gap:10px;padding:11px 15px;border-radius:14px;background:#1a1522e6;border:1px solid var(--line2);backdrop-filter:blur(10px);box-shadow:0 20px 40px -14px #000;font-size:13.5px;white-space:nowrap;animation:float 6s ease-in-out infinite}
 .chip b{font-size:16px}
 .chip .d{width:9px;height:9px;border-radius:50%;flex:none}
 .chip small{color:var(--ink3);display:block;font-size:11.5px;line-height:1.2}
-.c1{left:-34px;top:22%}.c2{right:-30px;top:12%;animation-delay:-2s}.c3{right:6%;bottom:-24px;animation-delay:-4s}
+.c1{left:-64px;top:46%}.c2{right:-30px;top:12%;animation-delay:-2s}.c3{right:6%;bottom:-24px;animation-delay:-4s}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 
 /* strip */
@@ -195,7 +195,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 <header class="hero">
   <div class="glow g1"></div><div class="glow g2"></div>
   <div class="wrap">
-    <a class="pill reveal" href="https://github.com/katsenmann/osu-review/releases/latest"><span class="v" id="tag">v1.0.0</span>Out now – free for osu!stable &amp; lazer</a>
+    <a class="pill reveal" href="https://github.com/katsenmann/osu-review/releases/latest"><span class="v" id="tag">v1.1.0</span>New look, start screen and music</a>
     <h1 class="reveal">Know <span class="grad">why</span> you missed.</h1>
     <p class="lead reveal">osu!review analyses every score the moment you finish it – every miss explained, your aim, timing, streams and jumps – and shows how you improve over months and years. Everything stays on your PC.</p>
     <div class="cta reveal">
@@ -231,6 +231,20 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 
   <div class="row reveal">
     <div class="txt">
+      <span class="kick">New in v1.1.0</span>
+      <h3>Feels <span class="grad">like osu!</span></h3>
+      <p>A start screen that moves to your music, a cleaner interface with a dock at the bottom, and Esc always goes one step back.</p>
+      <ul>
+        <li><svg><use href="#ck"/></svg><span><b>Music player</b> – the songs of your maps on every page, paused while you play.</span></li>
+        <li><svg><use href="#ck"/></svg><span><b>Your skin</b> – its cursor and menu sounds inside the app.</span></li>
+        <li><svg><use href="#ck"/></svg><span><b>New or Classic</b> – switch between dock and sidebar any time.</span></li>
+      </ul>
+    </div>
+    <div class="shot"><img src="img/start.jpg" alt="Start screen" loading="lazy" width="1600" height="1000"></div>
+  </div>
+
+  <div class="row flip reveal">
+    <div class="txt">
       <span class="kick">Every score</span>
       <h3>Every miss, <span class="grad">explained.</span></h3>
       <p>Each miss and slider break gets its reason – replayed with osu!'s own rules – and you see what to learn from the play.</p>
@@ -243,7 +257,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
     <div class="shot"><img src="img/analysis.jpg" alt="Misses with reasons" loading="lazy" width="1600" height="1000"></div>
   </div>
 
-  <div class="row flip reveal">
+  <div class="row reveal">
     <div class="txt">
       <span class="kick">Replay viewer</span>
       <h3>Watch it back, <span class="grad">frame by frame.</span></h3>
@@ -259,7 +273,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
     </div>
   </div>
 
-  <div class="row reveal">
+  <div class="row flip reveal">
     <div class="txt">
       <span class="kick">Progress</span>
       <h3>Years of osu!, <span class="grad">in one place.</span></h3>
@@ -273,7 +287,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
     <div class="shot"><img src="img/progress.jpg" alt="Progress over time" loading="lazy" width="1600" height="1000"></div>
   </div>
 
-  <div class="row flip reveal">
+  <div class="row reveal">
     <div class="txt">
       <span class="kick">Sessions &amp; maps</span>
       <h3>How did tonight <span class="grad">really go?</span></h3>
@@ -287,7 +301,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
     <div class="shot"><img src="img/session.jpg" alt="Session Review" loading="lazy" width="1600" height="1000"></div>
   </div>
 
-  <div class="row reveal">
+  <div class="row flip reveal">
     <div class="txt">
       <span class="kick">Your gear</span>
       <h3>Tablet and keyboard, <span class="grad">measured.</span></h3>
