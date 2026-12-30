@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.1 – bug fixes
+
+Fixes for v1.1.0. Coming from v1.0.0? You get everything new from v1.1.0 with this update too.
+
+### Fixed
+- **Music player** – pressing play stopped again right away while osu! was in a map. Now it plays when you press play. It still pauses by itself when you start a map or a replay.
+- **Classic interface** – the dark strip at the top edge is gone, your background runs all the way up. The music player stays visible in small windows.
+- **White and very light accent colours** – text and icons on buttons are dark now, so you can read them.
+
 ## v1.1.0 – new look, start screen and music
 
 Already have osu!review? Click **Update now** in the app – your scores and settings stay. Close and reopen the window once afterwards to get the new title bar.
@@ -26,7 +35,6 @@ Already have osu!review? Click **Update now** in the app – your scores and set
 - Parts of the page sometimes failed to load at startup when many requests came in at once.
 - Settings are saved safely even with many quick changes. If the settings file is ever damaged, the last good copy is used instead of starting from zero.
 - A score without a tablet card left half of the row empty.
-- With a white or very light accent colour, text on buttons is dark now and stays readable.
 - **Security:** a prepared overlay design could run code in the overlay preview. Designs are now checked, and the preview only accepts messages from osu!review itself.
 
 ## v1.0.0 – first full release

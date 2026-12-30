@@ -1,15 +1,11 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "changes": {
     "en": [
-      "New look: a cleaner interface with a dock at the bottom and more room for your plays. The old one is still there: Settings → Interface → Classic.",
-      "Start screen like in osu!: the logo moves to your music, with quick access to your latest play. Esc always goes one step back.",
-      "Music player: the songs of your maps keep playing while you browse and pause by themselves when you play or watch a replay. Mouse wheel or Alt + wheel sets the volume.",
-      "Interface sounds, made for osu!review or taken from your own osu! skin – or off.",
-      "Use the cursor of your osu! skin in the app, with its own size.",
-      "Settings slide in from the left, with search. Every change is saved and shown right away.",
-      "Reworked Studio and Overlay pages, difficulty graph in the timeline, and a window without the grey title bar.",
-      "Fixes: Big View on scaled displays, a window that could hang after an update, safer saving of settings and a security fix in the overlay preview."
+      "Music player: pressing play works again while osu! is in a map.",
+      "Classic interface: no dark strip at the top, and the music player stays visible in small windows.",
+      "Text on white or very light accent colours is readable.",
+      "Coming from v1.0.0? New look, start screen, music player, interface sounds, skin cursor and slide-in settings are in this update too."
     ]
   }
 }
