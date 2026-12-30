@@ -5,7 +5,9 @@ if(new URLSearchParams(location.search).get("shell") !== "1") return;
 const css = `
 #wf{position:fixed;right:0;top:0;z-index:95;display:flex}#wf button{width:46px;height:32px;border:0;border-radius:0;background:none;color:var(--ink);display:grid;place-items:center;transition:background .15s;padding:0}#wf button:hover{background:#ffffff24}#wf button:last-child:hover{background:#e5484d;color:#fff}#wf svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.1;filter:drop-shadow(0 0 3px #000a)}
 body.wf.nx #nxT .nr{margin-right:122px}body.wf #ln .ln-c{top:46px}
-body.wf:not(.nx) .app{height:calc(100vh - 32px);margin-top:32px}body.wf:not(.nx) .side{height:calc(100vh - 32px)}
+/* classic: the page runs up to the top edge too; once it is scrolled the buttons get a backing */
+body.wf:not(.nx) .main{scrollbar-gutter:stable}body.wf:not(.nx) .h2>.h2-top{padding-top:18px}
+#wf::before{content:"";position:absolute;inset:0 0 0 -8px;border-radius:0 0 0 14px;background:color-mix(in srgb,var(--panel-solid,#1b1b21) 82%,transparent);backdrop-filter:blur(12px);opacity:0;transition:opacity .2s;z-index:-1}body.wf-s:not(.nx) #wf::before{opacity:1}
 body.wf .theater:not(:fullscreen) .th-head{padding-right:142px}`;
 const S = document.createElement("style"); S.textContent = css; document.head.append(S);
 const call = w => window.pywebview && pywebview.api && pywebview.api.win ? pywebview.api.win(w) : Promise.resolve(null);
@@ -27,6 +29,7 @@ document.addEventListener("mousedown", e => {
   last = t; lx = e.clientX; ly = e.clientY; e.preventDefault(); call("move");
 }, true);
 addEventListener("resize", icon);
+document.addEventListener("scroll", e => { const m = e.target; if(m.classList && m.classList.contains("main")) document.body.classList.toggle("wf-s", m.scrollTop > 6); }, true);
 let was = false; try{ was = localStorage.getItem("osr_frame") === "1"; }catch(_){} if(was) show(true);
 const ask = (n = 0) => call("state").then(s => { if(s && s.frame) show(true); else if(n < 6) setTimeout(() => ask(n + 1), 500); else show(false); }).catch(() => show(false));
 if(window.pywebview && pywebview.api && pywebview.api.win) ask(); else { addEventListener("pywebviewready", () => ask()); setTimeout(() => { if(!(window.pywebview && pywebview.api && pywebview.api.win)) show(false); }, 6000); }

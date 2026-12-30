@@ -331,7 +331,7 @@ body.hl-edit .h2{padding-right:300px}
 .ah .ppst #ppD{display:inline-block;margin-top:3px;padding:2px 9px;border-radius:99px;background:var(--gl2);border:1px solid var(--line);font-size:11.5px!important}
 .ah .actions{margin-top:16px;gap:10px}
 .ah .actions .btn{padding:10px 18px;font-size:14.5px;border-radius:12px;background:var(--gl);border-color:var(--edge)}
-.ah .actions .btn.primary{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 65%,var(--accent2)));border:0;color:#fff}
+.ah .actions .btn.primary{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 65%,var(--accent2)));border:0;color:var(--on,#fff)}
 .ah .actions .btn .si{width:18px;height:18px}
 .content{padding:6px 30px 40px;gap:18px}
 .content .card{padding:18px 20px}

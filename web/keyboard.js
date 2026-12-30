@@ -15,7 +15,7 @@ let KB_POLL = null;
 .kbtabs{grid-column:1/-1;display:flex;gap:6px;padding:5px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);width:max-content;max-width:100%;flex-wrap:wrap;margin-top:-6px}
 .kbtabs button{display:flex;align-items:center;gap:9px;height:40px;padding:0 18px;border:0;border-radius:10px;background:none;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer}
 .kbtabs button .si{width:18px;height:18px}
-.kbtabs button.on{color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 55%,transparent),color-mix(in srgb,var(--accent2) 40%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-l) 55%,transparent),0 0 16px -4px color-mix(in srgb,var(--accent) 60%,transparent)}
+.kbtabs button.on{color:var(--on,#fff);background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 55%,transparent),color-mix(in srgb,var(--accent2) 40%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-l) 55%,transparent),0 0 16px -4px color-mix(in srgb,var(--accent) 60%,transparent)}
 .kbov{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
 .kbov th{font-size:11.5px;font-weight:500;color:var(--ink3);text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
 .kbov td{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.05)}

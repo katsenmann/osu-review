@@ -34,7 +34,7 @@ const SG_MODBITS = { NM: 0, HD: 8, DT: 64, HDDT: 72, HR: 16, HDHR: 24 };
 .sgfb .grp{display:flex;gap:6px;flex-wrap:wrap}
 .sgfb .grp button{height:32px;padding:0 11px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.18);color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px}
 .sgfb .grp button .si{width:15px;height:15px}
-.sgfb .grp button.on{color:#fff;border-color:color-mix(in srgb,var(--accent-l) 60%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 50%,transparent),color-mix(in srgb,var(--accent2) 35%,transparent));box-shadow:0 0 12px -2px color-mix(in srgb,var(--accent) 50%,transparent)}
+.sgfb .grp button.on{color:var(--on,#fff);border-color:color-mix(in srgb,var(--accent-l) 60%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 50%,transparent),color-mix(in srgb,var(--accent2) 35%,transparent));box-shadow:0 0 12px -2px color-mix(in srgb,var(--accent) 50%,transparent)}
 .sgfb select,.sgsel{width:100%;height:32px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:var(--ink);font:inherit;font-size:13px;padding:0 10px}
 .sgrg{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;margin-top:12px}
 .dual{position:relative;height:44px;margin:4px 6px 0}

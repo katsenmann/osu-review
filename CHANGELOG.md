@@ -26,6 +26,7 @@ Already have osu!review? Click **Update now** in the app – your scores and set
 - Parts of the page sometimes failed to load at startup when many requests came in at once.
 - Settings are saved safely even with many quick changes. If the settings file is ever damaged, the last good copy is used instead of starting from zero.
 - A score without a tablet card left half of the row empty.
+- With a white or very light accent colour, text on buttons is dark now and stays readable.
 - **Security:** a prepared overlay design could run code in the overlay preview. Designs are now checked, and the preview only accepts messages from osu!review itself.
 
 ## v1.0.0 – first full release

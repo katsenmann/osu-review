@@ -27,7 +27,7 @@ const HS_CSS = `<style id="hsCss">
 .gcard .hd2{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .pill3{display:inline-flex;gap:3px;padding:3px;border-radius:11px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08)}
 .pill3 button{height:28px;padding:0 13px;border:0;border-radius:8px;background:none;color:var(--ink2);font:inherit;font-size:12.5px;cursor:pointer}
-.pill3 button.on{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 55%,transparent),color-mix(in srgb,var(--accent2) 40%,transparent));color:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-l) 55%,transparent)}
+.pill3 button.on{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 55%,transparent),color-mix(in srgb,var(--accent2) 40%,transparent));color:var(--on,#fff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-l) 55%,transparent)}
 .stl{display:flex;align-items:center;gap:14px;padding:14px 16px}
 .stl .ic{width:46px;height:46px;flex:none;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
 .stl .ic .si{width:24px;height:24px;color:var(--accent-l)}
@@ -78,7 +78,7 @@ const HS_CSS = `<style id="hsCss">
 .mh-hist .n{color:var(--ink3)}.mh-hist .x{color:#fb7185}.mh-hist .d{color:var(--ink2);font-size:12px;text-align:right}
 .mh-hist em{font-style:normal;font-size:10px;font-weight:800;border-radius:5px;padding:2px 5px;text-align:center}.mh-hist em.ta{background:#7dd3fc;color:#0b1420}.mh-hist em.tb{background:var(--accent);color:#1a0f22}
 .mh-watch{display:flex;flex-direction:column;align-items:center;gap:10px}
-.mh-big{display:flex;align-items:center;gap:14px;height:56px;padding:0 40px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent-l) 55%,transparent);cursor:pointer;color:#fff;font:inherit;font-size:18px;font-weight:700;
+.mh-big{display:flex;align-items:center;gap:14px;height:56px;padding:0 40px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent-l) 55%,transparent);cursor:pointer;color:var(--on,#fff);font:inherit;font-size:18px;font-weight:700;
   background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 50%,transparent),color-mix(in srgb,var(--accent2) 35%,transparent));box-shadow:0 0 30px -6px color-mix(in srgb,var(--accent) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.2)}
 .mh-big:hover{filter:brightness(1.1)}.mh-big .si{width:22px;height:22px}
 .mh-wsub{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--ink2)}
